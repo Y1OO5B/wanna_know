@@ -17,7 +17,13 @@
 
 </div>
 
-<!-- TODO: 시연 영상 썸네일(유튜브 일부공개 링크). 팀 답을 받은 뒤 assets/에 썸네일을 넣고 연결 -->
+<div align="center">
+
+**▶ [시연 영상 보기 (YouTube)](https://youtu.be/E57DrFpDTl0)**
+
+</div>
+
+<!-- TODO: 썸네일이 생기면 assets/demo-thumbnail.jpg로 받아 위 링크를 이미지 링크로 바꿈 -->
 <!-- TODO: 시연 화면 캡처(01 채팅 사이드바, 05 운영 현황, 06 답변 품질) -->
 
 ## 요약

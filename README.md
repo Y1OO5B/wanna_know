@@ -36,6 +36,7 @@
 ## 동작 구조
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#f6f7f5", "primaryBorderColor": "#aeb9b2", "primaryTextColor": "#16201b", "lineColor": "#5b6b63", "clusterBkg": "#e9eeea", "clusterBorder": "#dce1dd", "edgeLabelBackground": "#ffffff", "fontFamily": "Pretendard, Malgun Gothic, sans-serif"}}}%%
 flowchart TB
 subgraph IN["입력 · 질문 이해 · 검색"]
 direction LR
@@ -56,11 +57,11 @@ N --> L
 L --> DASH[관리자 대시보드<br/>운영 현황 · 답변 품질]
 end
 IN --> OUT
-classDef mine fill:#FFF4E6,stroke:#F97316,stroke-width:3px,color:#1F2328
+classDef mine fill:#0f6b4a,stroke:#68bb1f,stroke-width:3px,color:#ffffff
 class R,T,L,DASH mine
 ```
 
-주황색 노드가 제가 구현한 단계입니다 (하이브리드 검색 · 기준값 판정 · 요청 로그 · 관리자 대시보드). 질문 이해, 답변 생성, 근거 검증, 사진 처리는 다른 팀원의 파트입니다.
+진한 초록색 노드가 제가 구현한 단계입니다 (하이브리드 검색 · 기준값 판정 · 요청 로그 · 관리자 대시보드). 질문 이해, 답변 생성, 근거 검증, 사진 처리는 다른 팀원의 파트입니다.
 
 | 구분 | 사용 기술 |
 | --- | --- |
@@ -72,7 +73,7 @@ class R,T,L,DASH mine
 
 ### 저장소 지도
 
-프로젝트 중에 제가 직접 만든 저장소 지도입니다. 팀 WBS 과업, 파일, 메소드와 그 사이의 호출 관계, 담당자를 한 화면에서 펼쳐 볼 수 있습니다.
+팀 WBS와 기능명세서로 제가 만든 저장소 지도입니다. 팀 WBS 과업, 파일, 메소드와 그 사이의 호출 관계, 담당자를 한 화면에서 펼쳐 볼 수 있습니다.
 
 <div align="center">
 

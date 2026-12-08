@@ -21,7 +21,7 @@
 
 <a href="https://youtu.be/E57DrFpDTl0"><img src="assets/demo-thumbnail.jpg" alt="Wanna Know 시연 영상" width="720"></a>
 
-**▶ [시연 영상 보기 (YouTube)](https://youtu.be/E57DrFpDTl0)**
+<sub>▲ 사진을 누르면 YouTube 시연 영상으로 이동합니다.</sub>
 
 </div>
 <!-- TODO: 시연 화면 캡처(01 채팅 사이드바, 05 운영 현황, 06 답변 품질) -->
@@ -69,6 +69,18 @@ class R,T,L,DASH mine
 | 검색 | rank-bm25, ChromaDB, sentence-transformers(bge-reranker-v2-m3) |
 | 문서 처리 | PyMuPDF, tiktoken |
 | 저장소 | MySQL (Aiven) — 계정·세션·대화·로그·KB 공백·문서 목록 |
+
+### 저장소 지도
+
+프로젝트 중에 제가 직접 만든 저장소 지도입니다. 팀 WBS 과업, 파일, 메소드와 그 사이의 호출 관계, 담당자를 한 화면에서 펼쳐 볼 수 있습니다.
+
+<div align="center">
+
+<a href="https://y1oo5b.github.io/wanna_know/architecture/"><img src="assets/architecture.png" alt="Wanna Know 저장소 지도" width="720"></a>
+
+<sub>▲ 사진을 누르면 저장소 지도(GitHub Pages)로 이동합니다.</sub>
+
+</div>
 
 ## 내가 정하고 만든 것
 
@@ -230,10 +242,7 @@ python app.py                    # 기본 주소 http://127.0.0.1:7860
 
 ## 자료
 
-- **구조도**: [저장소 지도](https://y1oo5b.github.io/wanna_know/architecture/) (파일, 함수, WBS 작업의 관계. 그림을 누르면 직접 펼쳐 볼 수 있습니다)
-
-  <a href="https://y1oo5b.github.io/wanna_know/architecture/"><img src="assets/architecture.png" alt="Wanna Know 저장소 지도" width="720"></a>
-
+- **저장소 지도**: https://y1oo5b.github.io/wanna_know/architecture/ ([동작 구조](#저장소-지도)에 캡처)
 - **발표 자료**: <!-- TODO: 팀 답을 받은 뒤 점검한 PDF를 docs/에 넣고 연결 -->
 - **원본 저장소**: [WannaKnowHD/wanna_know](https://github.com/WannaKnowHD/wanna_know)
 

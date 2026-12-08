@@ -19,11 +19,11 @@
 
 <div align="center">
 
+<a href="https://youtu.be/E57DrFpDTl0"><img src="assets/demo-thumbnail.jpg" alt="Wanna Know 시연 영상" width="720"></a>
+
 **▶ [시연 영상 보기 (YouTube)](https://youtu.be/E57DrFpDTl0)**
 
 </div>
-
-<!-- TODO: 썸네일이 생기면 assets/demo-thumbnail.jpg로 받아 위 링크를 이미지 링크로 바꿈 -->
 <!-- TODO: 시연 화면 캡처(01 채팅 사이드바, 05 운영 현황, 06 답변 품질) -->
 
 ## 요약

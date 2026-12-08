@@ -230,8 +230,10 @@ python app.py                    # 기본 주소 http://127.0.0.1:7860
 
 ## 자료
 
-- **구조도**: [저장소 지도](https://y1oo5b.github.io/wanna_know/architecture/) (파일, 함수, WBS 작업의 관계)
-  <!-- TODO: 구조도 캡처 한 장 (assets/architecture.png) -->
+- **구조도**: [저장소 지도](https://y1oo5b.github.io/wanna_know/architecture/) (파일, 함수, WBS 작업의 관계. 그림을 누르면 직접 펼쳐 볼 수 있습니다)
+
+  <a href="https://y1oo5b.github.io/wanna_know/architecture/"><img src="assets/architecture.png" alt="Wanna Know 저장소 지도" width="720"></a>
+
 - **발표 자료**: <!-- TODO: 팀 답을 받은 뒤 점검한 PDF를 docs/에 넣고 연결 -->
 - **원본 저장소**: [WannaKnowHD/wanna_know](https://github.com/WannaKnowHD/wanna_know)
 

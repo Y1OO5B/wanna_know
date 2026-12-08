@@ -6,7 +6,7 @@
 <img src="assets/logo.png" alt="기술사양서가 알고싶다" width="320">
 </p>
 
-**매뉴얼 PDF를 근거로, 컨베이어 장애 조치를 출처 쪽수와 함께 안내하는 RAG(Retrieval-Augmented Generation) chatbot**
+**매뉴얼 PDF를 근거로, 컨베이어 장애 조치를 출처 쪽수와 함께 안내하는 Retrieval-Augmented Generation(RAG) chatbot**
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Gradio](https://img.shields.io/badge/Gradio-6.x-F97316?logo=gradio&logoColor=white)
@@ -31,7 +31,7 @@
 - **문제**: 현장 작업자가 컨베이어 이상 증상을 물으면 제조사 매뉴얼(Hytrol, Fenner Dunlop, PRECO)에서 원인과 조치를 찾아 **출처 쪽수와 함께** 답해야 합니다. 매뉴얼에 없는 내용은 지어내지 않고 "확인되지 않음"으로 답합니다.
 - **맡은 일**: 6인 팀 프로젝트 [WannaKnowHD/wanna_know](https://github.com/WannaKnowHD/wanna_know)에서 **⑤ 검색·dashboard** 파트를 맡아 하이브리드 검색, 기준값 판정, 요청 로그, 관리자 dashboard를 만들었습니다. 기간은 2026.10.22(목) ~ 11.02(월), 평일 8일입니다.
 - **내린 판단 셋**: 기준값을 한 번의 실행값 대신 두 PC의 공통 범위로 판단했습니다. 설비 필터를 풀고 다시 찾은 결과는 기준값을 넘을 때만 표시했습니다. 범위 밖 질문은 "못 찾음"으로 세지 않았습니다.
-- **숫자**: WBS(Work Breakdown Structure) 담당 작업 11개 모두 완료, 원본 저장소에 PR(Pull Request) 12건 병합. 팀 평가셋 100문항에서 Top-1 KB(Knowledge Base) 정확도 67.6% → 85.7%, 모름 처리율 100% 유지 (v0 → v3).
+- **숫자**: Work Breakdown Structure(WBS) 담당 작업 11개 모두 완료, 원본 저장소에 Pull Request(PR) 12건 병합. 팀 평가셋 100문항에서 Top-1 Knowledge Base(KB) 정확도 67.6% → 85.7%, 모름 처리율 100% 유지 (v0 → v3).
 
 ## 동작 구조
 
@@ -94,7 +94,7 @@ class R,T,L,DASH mine
 ### 2. 하이브리드 검색과 reranker — [`retriever.py`](chatbot/rag/retriever.py) · [#67] · [#112] · [#132]
 
 - **문제**: 매뉴얼 질문에는 부품명 같은 정확한 낱말과 증상 설명 같은 뜻이 함께 들어옵니다.
-- **고른 방법**: 검색어마다 BM25 후보 20개와 vector(Chroma) 후보 20개를 RRF(Reciprocal Rank Fusion, `k=60`)로 결합하고, bge-reranker-v2-m3로 후보 20개를 재정렬해 상위 5개를 답변 근거로 넘겼습니다.
+- **고른 방법**: 검색어마다 BM25 후보 20개와 vector(Chroma) 후보 20개를 `k=60`인 Reciprocal Rank Fusion(RRF)으로 결합하고, bge-reranker-v2-m3로 후보 20개를 재정렬해 상위 5개를 답변 근거로 넘겼습니다.
 - **확인한 결과**: 개발셋 중 답이 있는 15문항으로 reranking 전후를 비교했습니다.
 
 | reranking 전 → 후 (답이 있는 15문항) | Windows | Mac |
@@ -102,7 +102,7 @@ class R,T,L,DASH mine
 | 검색 1위 정답률 | 73% → 73% | 60% → **73%** |
 | Recall@5(정답 문서가 상위 5개 안에 든 비율) | 80% → 80% | 73% → **80%** |
 
-reranking 후 두 PC 결과가 같아졌습니다. LLM(Large Language Model)이 만드는 검색어가 실행마다 달라도(17문항 중 같은 검색어는 3문항) reranker가 순위 흔들림을 흡수했습니다. `python eval/try_search.py "질문"`으로 질문 하나의 BM25, vector, RRF, reranking 단계별 상위 5개를 볼 수 있습니다.
+reranking 후 두 PC 결과가 같아졌습니다. Large Language Model(LLM)이 만드는 검색어가 실행마다 달라도(17문항 중 같은 검색어는 3문항) reranker가 순위 흔들림을 흡수했습니다. `python eval/try_search.py "질문"`으로 질문 하나의 BM25, vector, RRF, reranking 단계별 상위 5개를 볼 수 있습니다.
 
 ### 3. 설비 필터 — [#67] · [#112]
 
@@ -118,7 +118,7 @@ reranking 후 두 PC 결과가 같아졌습니다. LLM(Large Language Model)이 
   - 평가 실행 로그는 `source='eval'`로 구분해 dashboard 통계에서 뺍니다.
   - 범위 밖 질문(잡담, 가격 등)은 "못 찾음"으로 세지 않습니다.
   - 「05 운영 현황」 화면: 일별 질문 수, 입력 유형 비율, 설비별 질문 수, 증상 Top 10. 「06 답변 품질」 화면: 못 찾은 비율, 안전 문구 포함률, 못 찾은 질문 목록, 검토 상태 저장(`kb_gaps`).
-- **확인한 결과**: 기간 안에 로그가 없거나 형식이 깨진 로그가 있어도 화면 전체가 멈추지 않습니다. sqlite memory DB(Database)로 `schema.sql`과 열 이름이 같은지까지 검사하는 테스트(`tests/logger_test.py`, `tests/dashboard_test.py`)를 작성했습니다.
+- **확인한 결과**: 기간 안에 로그가 없거나 형식이 깨진 로그가 있어도 화면 전체가 멈추지 않습니다. sqlite memory database(DB)로 `schema.sql`과 열 이름이 같은지까지 검사하는 테스트(`tests/logger_test.py`, `tests/dashboard_test.py`)를 작성했습니다.
 
 ## 문제 해결
 
@@ -213,13 +213,13 @@ reranking 후 두 PC 결과가 같아졌습니다. LLM(Large Language Model)이 
 | 5.1.4 | 다른 팀원 PC에서 재현 확인 | 10/30 | 재현 체크리스트 |
 
 - **화면 다듬기**: Figma 시안 기준으로 채팅, 로그인, 관리자 화면 정리 — [#150] · [#163]
-- **공통 작업** (팀 전원): 기획서, WBS, 서비스 기능 정의서, 플로우 차트, 화면 설계, method 명세서, 폴더 구조, 문구 통일, README, 시연 영상, 발표 자료, KPT(Keep, Problem, Try) 회고
+- **공통 작업** (팀 전원): 기획서, WBS, 서비스 기능 정의서, 플로우 차트, 화면 설계, method 명세서, 폴더 구조, 문구 통일, README, 시연 영상, 발표 자료, Keep/Problem/Try(KPT) 회고
 
 </details>
 
 ## 실행
 
-준비물: Python **3.11**, OpenAI API 키, MySQL(Aiven) 접속 정보와 CA(Certificate Authority) 인증서(`certs/ca.pem`), 매뉴얼 PDF 3개. `.env` 값, 인증서, 매뉴얼 PDF(저작권)는 저장소에 없어 직접 준비해야 합니다.
+준비물: Python **3.11**, OpenAI API 키, MySQL(Aiven) 접속 정보와 Certificate Authority(CA) 인증서(`certs/ca.pem`), 매뉴얼 PDF 3개. `.env` 값, 인증서, 매뉴얼 PDF(저작권)는 저장소에 없어 직접 준비해야 합니다.
 
 ```bash
 git clone https://github.com/Y1OO5B/wanna_know.git
@@ -241,17 +241,11 @@ python app.py                    # 기본 주소 http://127.0.0.1:7860
 [문제 해결](https://github.com/WannaKnowHD/wanna_know#문제-해결) ·
 [개발 규칙](https://github.com/WannaKnowHD/wanna_know#개발-규칙)
 
-## 자료
-
-- **저장소 지도**: https://y1oo5b.github.io/wanna_know/architecture/ ([동작 구조](#저장소-지도)에 캡처)
-- **발표 자료**: <!-- TODO: 팀 답을 받은 뒤 점검한 PDF를 docs/에 넣고 연결 -->
-- **원본 저장소**: [WannaKnowHD/wanna_know](https://github.com/WannaKnowHD/wanna_know)
-
 ## 팀
 
 | 파트 | GitHub |
 | --- | --- |
-| ① PM(Project Manager)·통합 (팀장) | [@seram2002-wq](https://github.com/seram2002-wq) |
+| ① Project Manager(PM)·통합 (팀장) | [@seram2002-wq](https://github.com/seram2002-wq) |
 | ② 로그인·답변 화면 | [@clipnpaper](https://github.com/clipnpaper) |
 | ③ 색인·평가 | [@Rose-Rosie-Rose](https://github.com/Rose-Rosie-Rose) |
 | ④ KB·사진 | [@wintery7](https://github.com/wintery7) |

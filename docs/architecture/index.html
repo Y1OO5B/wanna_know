@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Map</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --ink:#1b1f24; --muted:#667085; --line:#d5d9e0; --soft:#eef0f3;
+  --accent:#3b6ef5; --call:#3b6ef5; --data:#d9822b; --uses:#8a94a6; --tree:#c4c9d2;
+  --ok:#1f9d55; --late:#d64545; --shadow:0 6px 24px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111418; --panel:#191d23; --ink:#e7eaee; --muted:#98a2b3; --line:#2c323b; --soft:#222830;
+    --accent:#6d93ff; --call:#6d93ff; --data:#f0a04b; --uses:#7d8798; --tree:#3a414b;
+    --ok:#3ecf7a; --late:#ff6b6b; --shadow:0 6px 24px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111418; --panel:#191d23; --ink:#e7eaee; --muted:#98a2b3; --line:#2c323b; --soft:#222830;
+  --accent:#6d93ff; --call:#6d93ff; --data:#f0a04b; --uses:#7d8798; --tree:#3a414b;
+  --ok:#3ecf7a; --late:#ff6b6b; --shadow:0 6px 24px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font:14px/1.5 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;transition:background-color .3s}
+button{font:inherit;color:inherit}
+#app{display:grid;grid-template-rows:auto 1fr;height:100%}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;
+  background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.01em;animation:rise .45s ease backwards}
+header h1 small{font-weight:400;color:var(--muted);margin-left:6px}
+.members{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1px solid var(--line);
+  border-radius:99px;background:var(--panel);cursor:pointer;font-size:12.5px;white-space:nowrap;
+  transition:border-color .2s,background-color .2s,transform .15s}
+.chip:hover{transform:translateY(-1px)}
+#members .chip{animation:rise .4s ease backwards}
+.chip .dot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700}
+.chip.on{border-color:var(--ink);background:var(--soft)}
+.chip.on .dot{animation:pop .35s ease}
+.chip .pct{color:var(--muted);font-variant-numeric:tabular-nums}
+.tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tools input{width:200px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{white-space:nowrap;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:12.5px;
+  transition:background-color .15s,transform .1s}
+.btn:hover{background:var(--soft)}
+.btn:active{transform:scale(.96)}
+main{position:relative;display:grid;grid-template-columns:1fr 380px;min-height:0}
+#stage{position:relative;overflow:hidden;min-height:0}
+svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+svg.panning{cursor:grabbing}
+.node{cursor:pointer;transition:opacity .35s ease}
+.node.leaving{pointer-events:none}
+.node .body{transition:transform .18s ease}
+.node:hover .body{transform:scale(1.14)}
+.node.root:hover .body{transform:scale(1.05)}
+.node text{font-size:11.5px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.node.dir text{font-weight:600}
+.node.root text{font-size:20px;font-weight:800}
+.node.dim, .tlink.dim{opacity:.12}
+/* 선택·멤버·레포 강조 링: 노드 중심 기준으로 커졌다 작아짐 */
+.halo,.glow,.breathe{fill:none;transform-box:fill-box;transform-origin:center}
+.halo{stroke:var(--accent);stroke-width:2;animation:pulse 1.6s ease-in-out infinite}
+.glow{stroke-width:2.2;animation:pulse 1.8s ease-in-out infinite}
+.breathe{stroke:var(--accent);stroke-width:1.5;animation:breathe 2.4s ease-in-out infinite}
+.hull{opacity:.13;stroke-width:44;stroke-linejoin:round;transition:opacity .35s ease;animation:fadeIn .6s ease backwards}
+.hull.dim{opacity:.04}
+.tlink{stroke:var(--tree);stroke-width:1.2;fill:none;transition:opacity .35s ease}
+.edge{fill:none;stroke-linecap:round;opacity:.55;transition:opacity .35s ease;animation:fadeIn .5s ease backwards}
+.edge.call{stroke:var(--call)}
+/* 점선 관계선은 화살표 방향으로 흐름 */
+.edge.data{stroke:var(--data);stroke-dasharray:6 4;animation:fadeIn .5s ease backwards,flow10 1.1s linear infinite}
+.edge.uses{stroke:var(--uses);stroke-dasharray:2 4;animation:fadeIn .5s ease backwards,flow6 1.4s linear infinite}
+.edge.hot{opacity:1;stroke-width:2.6!important}
+.edge.hot.data,.edge.hot.uses{animation-duration:.5s,.45s}
+.edge.dim{opacity:.12}
+.edge.out{opacity:0!important;transition:opacity .25s ease}
+.edge:hover{opacity:1}
+.particle{pointer-events:none}
+.particle.call{fill:var(--call)} .particle.data{fill:var(--data)} .particle.uses{fill:var(--uses)}
+.ripple{fill:none;stroke-width:2;pointer-events:none}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes flow10{to{stroke-dashoffset:-20}}
+@keyframes flow6{to{stroke-dashoffset:-12}}
+@keyframes pulse{0%,100%{opacity:.8;transform:scale(1)}50%{opacity:.15;transform:scale(1.3)}}
+@keyframes breathe{0%,100%{opacity:.9;transform:scale(1)}50%{opacity:.2;transform:scale(1.2)}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes pop{50%{transform:scale(1.25)}}
+.legend{position:absolute;left:16px;bottom:16px;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;box-shadow:var(--shadow);font-size:12px;display:grid;gap:4px;animation:rise .45s .2s ease backwards}
+.legend label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.legend svg{width:28px;height:8px}
+.legend .edge{opacity:1}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  box-shadow:var(--shadow);padding:6px 10px;font-size:12.5px;max-width:280px;opacity:0;transform:translateY(4px);
+  transition:opacity .12s,transform .12s;z-index:5}
+.tip.on{opacity:1;transform:none}
+.tip b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.tip span{color:var(--muted)}
+.hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);color:var(--muted);font-size:12.5px;
+  background:var(--panel);border:1px solid var(--line);padding:4px 12px;border-radius:99px;pointer-events:none;
+  transition:opacity .4s;animation:fadeIn .6s .7s ease backwards}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 18px 40px}
+aside>*{animation:rise .3s ease backwards}
+aside h2{font-size:17px;margin:0 0 2px;word-break:break-all}
+aside h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:20px 0 8px}
+.path{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all}
+.desc{margin:8px 0 0}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--muted);margin-right:4px}
+.badge.warn{background:color-mix(in srgb,var(--late) 15%,transparent);color:var(--late)}
+.task{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;padding:7px 0;border-top:1px solid var(--soft);font-size:12.5px}
+.task .id{font-family:ui-monospace,Consolas,monospace;color:var(--muted)}
+.task .meta{grid-column:2;color:var(--muted);font-size:11.5px}
+.method{padding:6px 0;border-top:1px solid var(--soft);font-size:12.5px}
+.method code{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:600}
+.method .sig{color:var(--muted);font-family:ui-monospace,Consolas,monospace;font-size:11.5px;word-break:break-all}
+.method details summary{cursor:pointer;list-style:none}
+.method details p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.method details[open] p{animation:rise .2s ease}
+.cls{font-size:11.5px;color:var(--muted);margin-top:10px}
+.rel{display:flex;gap:8px;align-items:baseline;padding:4px 0;font-size:12.5px}
+.rel a{color:var(--accent);cursor:pointer;text-decoration:none;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.rel .k{font-size:10.5px;padding:0 6px;border-radius:4px;color:#fff;flex:none}
+.rel .why{color:var(--muted);font-size:11.5px}
+.mrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--soft);cursor:pointer;font-size:12.5px;
+  transition:background-color .15s}
+.mrow:hover{background:var(--soft)}
+.mrow small{display:block;color:var(--muted);font-size:11.5px;line-height:1.35}
+.kids a{display:inline-block;margin:0 6px 4px 0;color:var(--accent);cursor:pointer;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.empty{color:var(--muted);font-size:12.5px}
+@media (max-width:820px){
+  main{grid-template-columns:1fr;grid-template-rows:1fr 45%}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  .tools{margin-left:0;width:100%}
+  .tools input{flex:1;width:auto;min-width:0}
+  .legend{font-size:11px;padding:6px 8px}
+  .legend{bottom:8px;left:8px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="title"></h1>
+    <div class="members" id="members"></div>
+    <div class="tools">
+      <input id="q" list="qlist" placeholder="파일 · 메소드 · WBS 번호 · 이름">
+      <datalist id="qlist"></datalist>
+      <button class="btn" id="expandAll" title="모든 폴더 펼치기">펼치기</button>
+      <button class="btn" id="collapseAll" title="레포만 남기기">접기</button>
+      <button class="btn" id="fit" title="화면에 맞추기">맞춤</button>
+      <button class="btn" id="theme" title="테마 전환">◐</button>
+    </div>
+  </header>
+  <main>
+    <div id="stage">
+      <svg id="svg">
+        <defs id="defs"></defs>
+        <g id="viewport"><g id="hulls"></g><g id="tlinks"></g><g id="edges"></g><g id="fx"></g><g id="nodes"></g></g>
+      </svg>
+      <div class="tip" id="tip"></div>
+      <div class="hint" id="hint">레포 이름을 눌러 펼치세요 · 파일을 누르면 관계와 담당자가 보입니다</div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <aside id="panel"></aside>
+  </main>
+</div>
+
+<script>
+const D={"repo": "wanna know", "generated": "2026-10-29 16:56", "sources": ["Directory Structure.md", "1026_기능명세서.xlsx", "1026_WBS.csv"], "nodes": [{"id": "", "name": "wanna know", "kind": "root", "parent": null, "desc": "레포지토리", "top": "", "ignored": false}, {"id": "app.py", "name": "app.py", "kind": "file", "parent": "", "desc": "Gradio 애플리케이션 실행 및 시작", "top": "app.py", "ignored": false}, {"id": "build_index.py", "name": "build_index.py", "kind": "file", "parent": "", "desc": "KB 및 검색 색인 전체 재생성", "top": "build_index.py", "ignored": false}, {"id": "README.md", "name": "README.md", "kind": "file", "parent": "", "desc": "프로젝트 소개, 설치·실행 방법, 파일 역할 및 담당자 안내", "top": "README.md", "ignored": false}, {"id": "requirements.txt", "name": "requirements.txt", "kind": "file", "parent": "", "desc": "프로젝트에서 사용하는 Python 패키지 목록", "top": "requirements.txt", "ignored": false}, {"id": ".gitignore", "name": ".gitignore", "kind": "file", "parent": "", "desc": "Git에서 추적하지 않을 파일 및 폴더 지정", "top": ".gitignore", "ignored": false}, {"id": ".env", "name": ".env", "kind": "file", "parent": "", "desc": "API 키, DB 접속 정보, 세션 키 등 환경변수 이름 예시", "top": ".env", "ignored": false}, {"id": "chatbot", "name": "chatbot", "kind": "dir", "parent": "", "desc": "코드 패키지", "top": "chatbot", "ignored": false}, {"id": "chatbot/pipeline.py", "name": "pipeline.py", "kind": "file", "parent": "chatbot", "desc": "사용자 질문 1건에 대한 검색 → 답변 생성 → 검증 파이프라인", "top": "chatbot", "ignored": false}, {"id": "chatbot/ui", "name": "ui", "kind": "dir", "parent": "chatbot", "desc": "사용자 채팅 화면 및 관리자 대시보드", "top": "chatbot", "ignored": false}, {"id": "chatbot/ui/gradio_app.py", "name": "gradio_app.py", "kind": "file", "parent": "chatbot/ui", "desc": "로그인 및 사용자 채팅 화면", "top": "chatbot", "ignored": false}, {"id": "chatbot/ui/dashboard.py", "name": "dashboard.py", "kind": "file", "parent": "chatbot/ui", "desc": "관리자 대시보드", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag", "name": "rag", "kind": "dir", "parent": "chatbot", "desc": "PDF 문서 처리, RAG 검색, 답변 검증 및 LLM 연동", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/document_processor.py", "name": "document_processor.py", "kind": "file", "parent": "chatbot/rag", "desc": "PDF 추출 및 KB 데이터 변환", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/retriever.py", "name": "retriever.py", "kind": "file", "parent": "chatbot/rag", "desc": "하이브리드 검색 및 리랭킹", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/validator.py", "name": "validator.py", "kind": "file", "parent": "chatbot/rag", "desc": "생성된 답변의 검증", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/prompts.py", "name": "prompts.py", "kind": "file", "parent": "chatbot/rag", "desc": "프롬포트 지정", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/llm.py", "name": "llm.py", "kind": "file", "parent": "chatbot/rag", "desc": "OpenAI 텍스트·이미지·임베딩 호출", "top": "chatbot", "ignored": false}, {"id": "chatbot/rag/glossary.py", "name": "glossary.py", "kind": "file", "parent": "chatbot/rag", "desc": "용어집 및 설비 모델 목록 읽기", "top": "chatbot", "ignored": false}, {"id": "chatbot/vision", "name": "vision", "kind": "dir", "parent": "chatbot", "desc": "사진 유형 판별, 명판 판독 및 손상 분석", "top": "chatbot", "ignored": false}, {"id": "chatbot/vision/vision.py", "name": "vision.py", "kind": "file", "parent": "chatbot/vision", "desc": "이미지 판별, 명판 판독, 손상 분석", "top": "chatbot", "ignored": false}, {"id": "chatbot/core", "name": "core", "kind": "dir", "parent": "chatbot", "desc": "환경설정, 인증, 대화 상태, 안전 규칙, 로그 및 공통 데이터 클래스", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/config.py", "name": "config.py", "kind": "file", "parent": "chatbot/core", "desc": "환경변수 및 설정값 읽기", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/auth.py", "name": "auth.py", "kind": "file", "parent": "chatbot/core", "desc": "로그인 및 세션 관리", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/state.py", "name": "state.py", "kind": "file", "parent": "chatbot/core", "desc": "사용자별 대화 상태 관리", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/safety.py", "name": "safety.py", "kind": "file", "parent": "chatbot/core", "desc": "안전 문구 적용", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/logger.py", "name": "logger.py", "kind": "file", "parent": "chatbot/core", "desc": "사용자 질의 로그 저장", "top": "chatbot", "ignored": false}, {"id": "chatbot/core/schemas.py", "name": "schemas.py", "kind": "file", "parent": "chatbot/core", "desc": "User, Chunk, Hit 등 공통 데이터 클래스 정의", "top": "chatbot", "ignored": false}, {"id": "chatbot/db", "name": "db", "kind": "dir", "parent": "chatbot", "desc": "MySQL(Aiven) 연결 및 데이터베이스 테이블 정의", "top": "chatbot", "ignored": false}, {"id": "chatbot/db/db.py", "name": "db.py", "kind": "file", "parent": "chatbot/db", "desc": "MySQL(Aiven) 연결 및 SQL 실행", "top": "chatbot", "ignored": false}, {"id": "chatbot/db/schema.sql", "name": "schema.sql", "kind": "file", "parent": "chatbot/db", "desc": "데이터베이스 테이블 정의", "top": "chatbot", "ignored": false}, {"id": "scripts", "name": "scripts", "kind": "dir", "parent": "", "desc": "개발 및 운영 보조 스크립트", "top": "scripts", "ignored": false}, {"id": "scripts/seed.py", "name": "seed.py", "kind": "file", "parent": "scripts", "desc": "시연 계정 넣기", "top": "scripts", "ignored": false}, {"id": "scripts/test_db.py", "name": "test_db.py", "kind": "file", "parent": "scripts", "desc": "DB 접속 확인", "top": "scripts", "ignored": false}, {"id": "data", "name": "data", "kind": "dir", "parent": "", "desc": "원본 PDF, 중간 처리 데이터 및 기준 CSV·JSON 관리", "top": "data", "ignored": false}, {"id": "data/raw", "name": "raw", "kind": "dir", "parent": "data", "desc": "", "top": "data", "ignored": false}, {"id": "data/raw/initial", "name": "initial", "kind": "dir", "parent": "data/raw", "desc": "초기 PDF (커밋 안 함)", "top": "data", "ignored": true}, {"id": "data/raw/admin_add", "name": "admin_add", "kind": "dir", "parent": "data/raw", "desc": "관리자가 추가한 PDF (커밋 안 함)", "top": "data", "ignored": true}, {"id": "data/interim", "name": "interim", "kind": "dir", "parent": "data", "desc": "표·그림 변환 캐시 (커밋 안 함)", "top": "data", "ignored": true}, {"id": "data/interim/check", "name": "check", "kind": "dir", "parent": "data/interim", "desc": "추출 결과 확인용 PDF·HTML (커밋 안 함)", "top": "data", "ignored": true}, {"id": "data/sources.csv", "name": "sources.csv", "kind": "file", "parent": "data", "desc": "초기 제조사 문서 목록", "top": "data", "ignored": false}, {"id": "data/glossary.csv", "name": "glossary.csv", "kind": "file", "parent": "data", "desc": "현장 표현·표준 용어·영문 기술 용어 매핑", "top": "data", "ignored": false}, {"id": "data/models.csv", "name": "models.csv", "kind": "file", "parent": "data", "desc": "설비 모델 목록", "top": "data", "ignored": false}, {"id": "data/damage_map.csv", "name": "damage_map.csv", "kind": "file", "parent": "data", "desc": "이미지 손상 라벨과 KB 데이터 매핑", "top": "data", "ignored": false}, {"id": "data/safety_rules.json", "name": "safety_rules.json", "kind": "file", "parent": "data", "desc": "안전 문구 적용 규칙", "top": "data", "ignored": false}, {"id": "kb", "name": "kb", "kind": "dir", "parent": "", "desc": "구조화된 지식베이스 관리", "top": "kb", "ignored": false}, {"id": "kb/troubleshooting", "name": "troubleshooting", "kind": "dir", "parent": "kb", "desc": "트러블슈팅 KB (JSON)", "top": "kb", "ignored": false}, {"id": "kb/maintenance", "name": "maintenance", "kind": "dir", "parent": "kb", "desc": "점검 KB (JSON)", "top": "kb", "ignored": false}, {"id": "index", "name": "index", "kind": "dir", "parent": "", "desc": "RAG 검색용 색인 저장", "top": "index", "ignored": true}, {"id": "certs", "name": "certs", "kind": "dir", "parent": "", "desc": "데이터베이스 연결 인증서 보관", "top": "certs", "ignored": true}, {"id": "eval", "name": "eval", "kind": "dir", "parent": "", "desc": "챗봇 성능 평가 및 결과 관리", "top": "eval", "ignored": false}, {"id": "eval/run_eval.py", "name": "run_eval.py", "kind": "file", "parent": "eval", "desc": "실행: 평가셋 자동 채점", "top": "eval", "ignored": false}, {"id": "eval/testset.jsonl", "name": "testset.jsonl", "kind": "file", "parent": "eval", "desc": "최종 평가용 90문항", "top": "eval", "ignored": false}, {"id": "eval/devset.jsonl", "name": "devset.jsonl", "kind": "file", "parent": "eval", "desc": "개발 과정에서 사용하는 20문항", "top": "eval", "ignored": false}, {"id": "eval/images", "name": "images", "kind": "dir", "parent": "eval", "desc": "평가용 이미지", "top": "eval", "ignored": false}, {"id": "eval/results", "name": "results", "kind": "dir", "parent": "eval", "desc": "버전별 평가 결과", "top": "eval", "ignored": false}, {"id": "tests", "name": "tests", "kind": "dir", "parent": "", "desc": "기능 명세서와 코드의 일치 여부 검증", "top": "tests", "ignored": false}, {"id": "tests/auth_test.py", "name": "auth_test.py", "kind": "file", "parent": "tests", "desc": "계정 로직 테스트", "top": "tests", "ignored": false}, {"id": "tests/llm_test.py", "name": "llm_test.py", "kind": "file", "parent": "tests", "desc": "llm.py 확인 테스트", "top": "tests", "ignored": false}, {"id": "tests/test_spec_conformance.py", "name": "test_spec_conformance.py", "kind": "file", "parent": "tests", "desc": "코드와 기능명세서 일치 확인", "top": "tests", "ignored": false}], "methods": [{"file": "chatbot/rag/llm.py", "cls": "LLMClient", "name": "chat", "desc": "OpenAI 텍스트 모델 호출. 타임아웃 30초, 실패 시 대기 시간을 늘려 최대 3회 재시도, 호출마다 토큰 수·지연 시간을 로그에 기록", "inp": "messages: list[dict], model: str | None, json_schema: dict | None", "out": "dict (응답 JSON 또는 텍스트)", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/rag/llm.py", "cls": "LLMClient", "name": "vision", "desc": "OpenAI 멀티모달 모델에 이미지와 질문을 보내 결과를 받음 (명판 판독·손상 사진 설명)", "inp": "image: bytes, prompt: str, json_schema: dict", "out": "dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/rag/llm.py", "cls": "LLMClient", "name": "embed", "desc": "문장 목록을 임베딩 벡터로 변환 (text-embedding-3-small), 같은 문장은 캐시 재사용", "inp": "texts: list[str]", "out": "list[list[float]]", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/config.py", "cls": "Settings", "name": "load", "desc": "환경변수(.env)에서 API 키, MODEL_TEXT·MODEL_VISION, MySQL(Aiven) 접속 정보(호스트·계정·비밀번호, 인증서 certs/ca.pem 경로), 로그인 세션 설정(브라우저 저장 키·암호 키, 만료 시간 8시간), 문서·색인 경로, 기준값(근거 점수 0.55, 사진 확신도 0.6)을 읽음 (코드에 모델명·키·비밀번호를 직접 쓰지 않음)", "inp": "없음", "out": "Settings", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/auth.py", "cls": "AuthManager", "name": "load_users", "desc": "MySQL users 테이블(사원번호, 비밀번호 해시, 이름, 권한)에서 사원 계정을 읽음. 계정은 scripts/seed.py로 미리 넣어 둠. 비밀번호는 해시로만 보관하고 원문은 저장하지 않음", "inp": "db: Database", "out": "dict[str, User]", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/auth.py", "cls": "AuthManager", "name": "authenticate", "desc": "로그인 시 사원번호·비밀번호를 사원 계정과 대조. 일치 → 사원 정보 반환, 사원번호 없음·비밀번호 불일치 → None", "inp": "employee_id: str, password: str", "out": "User | None", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/auth.py", "cls": "AuthManager", "name": "create_session", "desc": "로그인 성공 시 무작위 토큰(secrets.token_hex)을 만들어 MySQL sessions 테이블에 사원번호·생성 시각·만료 시각(8시간 후)과 함께 저장", "inp": "user: User", "out": "str (token)", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/auth.py", "cls": "AuthManager", "name": "restore_session", "desc": "브라우저에 저장된 토큰으로 sessions 테이블을 조회. 만료 전이면 users 테이블에서 최신 권한을 읽어 User를 다시 만들고, 없거나 만료면 None", "inp": "token: str | None", "out": "User | None", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/auth.py", "cls": "AuthManager", "name": "delete_session", "desc": "로그아웃 시 sessions 테이블에서 토큰을 삭제", "inp": "token: str", "out": "None", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "build_ui", "desc": "로그인 화면(사원번호·비밀번호 입력창, 로그인 버튼), 채팅 화면(채팅창, 텍스트 입력창, 사진 첨부, 예시 질문 버튼, 대화 기록, 대화 초기화, 관리자 전환 버튼, 현재 설비 표시, 로그아웃 버튼)과 관리자 대시보드 탭(운영 현황·답변 품질·시스템·KB 현황)을 구성. 로그인 전에는 로그인 화면만 표시하고, 관리자 전환 버튼은 관리자 계정에게만 표시. 세션 토큰은 gr.BrowserState(고정 저장 키·암호 키)에, 로그인한 사원(User)은 gr.State에 보관", "inp": "없음", "out": "gr.Blocks", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_load", "desc": "페이지를 열거나 새로고침할 때 브라우저에 저장된 토큰으로 AuthManager.restore_session 호출. 유효하면 사원 정보를 대화 상태에 넣고 채팅 화면 표시(관리자면 관리자 전환 버튼도 표시), 아니면 로그인 화면 표시", "inp": "token: str | None", "out": "User | None, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_login", "desc": "로그인 화면에서 입력한 사원번호·비밀번호를 확인. 미입력 → 입력 요청 안내, 불일치 → \"사원번호 또는 비밀번호가 올바르지 않습니다\" 안내 후 재입력, 일치 → AuthManager.create_session으로 토큰을 발급해 브라우저(BrowserState)에 저장하고, 사원 정보를 대화 상태에 저장한 뒤 채팅 화면으로 이동 (관리자 계정이면 관리자 전환 버튼 표시)", "inp": "employee_id: str, password: str, state: dict", "out": "str (token), dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_logout", "desc": "로그아웃 버튼 처리: AuthManager.delete_session으로 DB의 세션을 지우고 브라우저의 토큰을 비움. ConversationState.clear_user로 사원 정보·관리자 모드·설비 필터·직전 맥락과 화면의 대화 내용을 비운 뒤 로그인 화면으로 전환. DB에 저장된 대화 기록은 지우지 않음", "inp": "token: str, state: dict", "out": "bool, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_submit", "desc": "텍스트 질문을 받아 rag.answer를 호출하고 답변을 채팅창에 표시. 근거 부족이면 \"확인되지 않음\"과 되묻기 선택지 버튼을 함께 출력", "inp": "message: str, history: list, state: dict", "out": "list, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_image", "desc": "업로드한 사진을 입력 판별 후 명판이면 설비 설정(설비 표시), 손상 사진이면 답변 생성, 그 외·확신도 미달이면 재촬영 안내", "inp": "image: bytes, history: list, state: dict", "out": "list, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_ask_back", "desc": "되묻기 선택지 버튼 클릭을 받아 선택값을 질문에 반영하고 재검색", "inp": "choice: str, history: list, state: dict", "out": "list, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "on_follow_up", "desc": "답변 아래 후속 질문 버튼 클릭을 받아 직전 맥락을 유지한 채 재질문", "inp": "question: str, history: list, state: dict", "out": "list, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "show_examples", "desc": "예시 질문 템플릿 목록을 출력하고, 클릭한 템플릿을 입력창에 추가", "inp": "template: str | None", "out": "list[str], str", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "show_history", "desc": "로그인한 사원의 과거 대화 기록을 ConversationState.load_history로 MySQL에서 불러와 목록(로그창)으로 출력", "inp": "state: dict", "out": "list", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "reset_conversation", "desc": "대화 초기화: 설비 필터와 직전 맥락을 비워 전체 매뉴얼 검색으로 되돌림", "inp": "state: dict", "out": "dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "change_admin_mode", "desc": "관리자 전환 버튼(관리자 계정에게만 표시) 처리: 대화 상태의 사원 권한이 관리자인지 다시 확인하고 관리자 대시보드로 전환", "inp": "state: dict", "out": "bool, dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "exit_admin_mode", "desc": "관리자 모드 해제 후 채팅 화면으로 복귀 (뒤로가기는 모드를 유지한 채 채팅 화면으로 이동)", "inp": "state: dict", "out": "dict", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/ui/gradio_app.py", "cls": "ChatApp", "name": "render_answer", "desc": "응답 JSON을 화면용 텍스트로 변환 (요약 → 안전 문구 → 원인·조치 → 출처·원문 → 그림 순서, 후속 질문 버튼 포함), 원문 보기에서 근거가 표·그림이면 잘라 둔 이미지를 같이 표시", "inp": "answer: dict", "out": "str", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/logger.py", "cls": "RequestLogger", "name": "log_request", "desc": "요청 1건을 MySQL query_logs 테이블에 저장 (사원번호, 질문, 입력 유형(텍스트·명판 사진·손상 사진·그 외 사진), 질문 유형, 설비, kb_ids, 검색 점수, 답 못 찾음 여부, 안전 문구 포함 여부, 확신도, 단계별 시간, 토큰, 오류). 담당자 확인·KB 업데이트 필요는 false로 저장. 이름 등 사원번호 외 개인정보는 저장하지 않음", "inp": "record: dict", "out": "int (log_id)", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/db/db.py", "cls": "Database", "name": "connect", "desc": "MySQL(Aiven)에 SSL(ca.pem)로 연결하고 연결 풀을 만듦. 앱 시작 시 1번 호출", "inp": "settings: Settings", "out": "Database", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/db/db.py", "cls": "Database", "name": "execute", "desc": "INSERT·UPDATE·DELETE 실행 (로그 저장, 대화 기록 저장, 담당자 확인 갱신 등). 값은 매개변수로 넘겨 SQL 인젝션 방지", "inp": "sql: str, params: tuple", "out": "int (영향받은 행 수 또는 새 id)", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/db/db.py", "cls": "Database", "name": "fetch", "desc": "SELECT 실행 후 결과를 dict 목록으로 반환 (계정 조회, 로그 조회, 대화 기록 조회)", "inp": "sql: str, params: tuple", "out": "list[dict]", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "User", "name": "(데이터 클래스)", "desc": "로그인한 사원 정보. 필드: employee_id, name, role. is_admin 속성(role == admin). 값 변경 불가(frozen), 비밀번호 해시는 넣지 않음", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "Page", "name": "(데이터 클래스)", "desc": "PDF 한 페이지 추출 결과. 필드: doc_id, page_no, text, regions(표·그림 종류와 bbox 목록)", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "Section", "name": "(데이터 클래스)", "desc": "섹션 단위 본문. 필드: doc_id, section_path, page, type(text/table/figure), text, image_path", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "Chunk", "name": "(데이터 클래스)", "desc": "색인 단위 청크. 필드: chunk_id, doc_id, text, chunk_type, section_path, page, equipment_model, image_path, safety_flag", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "Hit", "name": "(데이터 클래스)", "desc": "검색 결과 1건. 필드: id(chunk_id 또는 kb_id), text, score(검색·리랭크 점수), doc_id, page, metadata", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "QueryInfo", "name": "(데이터 클래스)", "desc": "질문 이해 결과. 필드: qtype(troubleshooting/maintenance/procedure/out_of_scope), equipment_hint, part_hint, symptom, queries", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "Model", "name": "(데이터 클래스)", "desc": "설비 모델 정보(models.csv 한 줄). 필드: model_name, aliases, doc_ids", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/core/schemas.py", "cls": "AnswerResponse", "name": "(pydantic 모델)", "desc": "응답 JSON 형식. 필드: summary, safety, causes(원인 id 포함), actions, sources(문서·페이지·인용), figures, follow_ups, not_found, ask_back_options", "inp": "-", "out": "-", "sheet": "공통·화면 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "PdfExtractor", "name": "extract_text", "desc": "텍스트와 함께 페이지 안 표·그림 위치(bbox)도 반환 (Page에 regions 항목 추가)", "inp": "pdf_path: str, pages: list[int] | None", "out": "list[Page]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "PdfExtractor", "name": "crop_table", "desc": "표·그림 영역을 이미지로 잘라 LLMClient.vision으로 변환. 표는 Markdown, 그림은 영어 설명. 이미지 경로와 결과는 data/interim/에 저장 (다시 부르지 않음)", "inp": "pdf_path: str, page: int, bbox: tuple", "out": "list[list[str]]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "PdfExtractor", "name": "split_sections", "desc": "섹션 제목 기준으로 본문을 나눔. 표·그림 변환 결과도 섹션에 포함 (type: text/table/figure)", "inp": "pages: list[Page]", "out": "list[Section]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "KbBuilder", "name": "to_troubleshooting_kb", "desc": "트러블슈팅 표(증상 → 원인 → 조치)를 KB JSON으로 변환하고 원인마다 id(kb_id#c1…) 부여", "inp": "rows: list, doc_id: str, page: int", "out": "list[dict]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "KbBuilder", "name": "to_maintenance_kb", "desc": "점검표(일간·주간·월간·분기 또는 운전 시간)를 점검 KB로 변환", "inp": "rows: list, doc_id: str, page: int", "out": "list[dict]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "KbBuilder", "name": "merge_applies_to", "desc": "같은 표가 여러 모델에 반복되면 1건으로 합치고 applies_to에 모델 목록 기록", "inp": "kbs: list[dict]", "out": "list[dict]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/document_processor.py", "cls": "KbBuilder", "name": "validate_kb", "desc": "필수 항목, id 중복, 인용문이 원문의 부분 문자열인지 검사", "inp": "kb: dict, source_text: str", "out": "bool, list[str]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/glossary.py", "cls": "Glossary", "name": "load_glossary", "desc": "한·영 용어집(glossary.csv)을 읽어 현장 표현 → 매뉴얼 영문 용어 사전 생성", "inp": "path: str", "out": "dict[str, list[str]]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "chatbot/rag/glossary.py", "cls": "Glossary", "name": "load_models", "desc": "모델 목록(models.csv)을 읽어 모델명·별칭 → 문서 id 사전 생성", "inp": "path: str", "out": "dict[str, Model]", "sheet": "데이터·KB 메소드 명세서"}, {"file": "build_index.py", "cls": "IndexBuilder", "name": "chunk_sections", "desc": "섹션 청크 생성 (300~600토큰, 최대 800, 겹침 80), 문서명·모델명을 앞에 붙임, 청크 메타데이터에 chunk_type, image_path, page 추가. 표·그림은 쪼개지 않고 1개 청크로", "inp": "sections: list[Section]", "out": "list[Chunk]", "sheet": "검색 메소드 명세서"}, {"file": "build_index.py", "cls": "IndexBuilder", "name": "build_vector_index", "desc": "KB·청크를 임베딩해 Chroma에 저장", "inp": "items: list[Chunk | dict]", "out": "None", "sheet": "검색 메소드 명세서"}, {"file": "build_index.py", "cls": "IndexBuilder", "name": "build_bm25_index", "desc": "KB·청크로 BM25 색인 생성 후 파일로 저장", "inp": "items: list[Chunk | dict]", "out": "None", "sheet": "검색 메소드 명세서"}, {"file": "build_index.py", "cls": "IndexBuilder", "name": "main", "desc": "명령 1개(python build_index.py)로 data/raw/의 전체 PDF를 문서 추출(PdfExtractor) → KB 변환(KbBuilder) → KB 검증 → 청킹 → 색인 순서로 처음부터 다시 만듦 (청킹 설정·임베딩 모델을 바꿨을 때 사용)", "inp": "없음", "out": "None", "sheet": "검색 메소드 명세서"}, {"file": "build_index.py", "cls": "IndexBuilder", "name": "add_document", "desc": "PDF 1건 추가 처리: 문서 추출(PdfExtractor) → KB 변환(KbBuilder) → KB 검증(validate_kb) → 청킹 → 벡터 색인에 추가, BM25 색인은 다시 생성. 같은 파일명이 있으면 기존 청크를 지우고 다시 색인. 진행 상태(색인 중 → 완료/실패와 사유)를 MySQL 문서 테이블에 기록", "inp": "pdf_path: str, meta: dict", "out": "bool, str", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "search", "desc": "검색 진입점: BM25·벡터 검색(설비 필터 적용) → RRF 결합 → 리랭킹 → 상위 5개 반환. 필터를 건 결과가 기준값에 못 미치면 필터 없이 다시 검색하고 \"다른 설비 매뉴얼 기준\"으로 표시", "inp": "queries: list[str], equipment: dict | None, qtype: str", "out": "list[Hit]", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "bm25_search", "desc": "BM25로 상위 20개 후보 검색 (설비 필터가 있으면 해당 설비 문서 안에서만 검색)", "inp": "query: str, k: int, equipment: dict | None", "out": "list[Hit]", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "vector_search", "desc": "벡터 유사도로 상위 20개 후보 검색 (설비 필터가 있으면 메타데이터 조건으로 해당 설비 문서만 검색)", "inp": "query: str, k: int, equipment: dict | None", "out": "list[Hit]", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "rrf_merge", "desc": "두 검색 결과를 RRF(k=60)로 합침", "inp": "lists: list[list[Hit]]", "out": "list[Hit]", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "rerank", "desc": "리랭커(bge-reranker-v2-m3)로 후보를 다시 정렬", "inp": "query: str, hits: list[Hit]", "out": "list[Hit]", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "apply_equipment_filter", "desc": "명판으로 정한 설비를 검색 단계에서 쓸 메타데이터 조건으로 만들고, 필터를 건 결과의 리랭커 1위 점수가 기준값보다 낮으면 필터를 풀지 판단", "inp": "equipment: dict | None, hits: list[Hit] | None", "out": "dict | None, bool", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/rag/retriever.py", "cls": "Retriever", "name": "is_not_found", "desc": "리랭커 1위 점수가 기준값(개발셋으로 결정, 예시 0.55)보다 낮으면 \"확인되지 않음\"으로 판단하고 되묻기 경로로 보냄", "inp": "hits: list[Hit]", "out": "bool", "sheet": "검색 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "ImageRouter", "name": "classify_image", "desc": "사진을 nameplate / belt_damage / other로 분류하고 확신도 반환. other이면 \"명판이나 손상 부위를 가까이 찍어 주세요\" 안내 후 재촬영 요청", "inp": "image: bytes", "out": "str, float", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "NameplateReader", "name": "read_nameplate", "desc": "명판에서 모델명·시리얼·제조사 판독. 판독 실패 시 재촬영 요청", "inp": "image: bytes", "out": "dict", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "NameplateReader", "name": "normalize_model", "desc": "대문자 변환, 공백·하이픈·점 제거 (예: \"138 ACC\" → 138ACC)", "inp": "text: str", "out": "str", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "NameplateReader", "name": "match_model", "desc": "models.csv와 비교: 일치 → 설비 설정 후 화면에 설비 표시 / 한 글자 차이 → 확인 질문 / 없음 → 목록에 없는 모델 안내", "inp": "model: str, models: dict", "out": "Model | None, str", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "DamageAnalyzer", "name": "describe_damage", "desc": "손상 사진을 라벨(hole / tear / joint / edge_damage / other)과 증상 문장으로 변환. 확신도 0.6 이상이면 KB 검색·답변, 0.6 미만이면 재촬영 요청", "inp": "image: bytes", "out": "dict (label, symptom_ko, confidence)", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/vision/vision.py", "cls": "DamageAnalyzer", "name": "map_damage_to_kb", "desc": "손상 라벨 → KB 후보 매핑(damage_map.csv)", "inp": "label: str", "out": "list[str]", "sheet": "멀티모달 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "answer", "desc": "질문 1건 처리 진입점: 질문 이해 → 하이브리드 검색 → 생성 → 근거 검증 → 안전 문구 → 응답 JSON, RequestLogger.log_request로 요청 기록 저장 (답 못 찾음 여부를 함께 저장해 대시보드에서 따로 조회)", "inp": "question: str, state: dict, input_type: str", "out": "dict (응답 JSON)", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "understand_question", "desc": "질문 유형(troubleshooting / maintenance / procedure / out_of_scope) 분류, 설비·부품 힌트 추출", "inp": "question: str, state: dict", "out": "QueryInfo", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "rewrite_query", "desc": "용어집으로 먼저 바꾸고, 남은 표현은 LLM으로 영문 검색어 2~3개 생성", "inp": "question: str, glossary: dict", "out": "list[str]", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "build_prompt", "desc": "검색된 KB·청크(출처 포함, 최대 4,000토큰)로 프롬프트 구성", "inp": "question: str, hits: list[Hit]", "out": "list[dict]", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "generate", "desc": "LLM으로 정해진 JSON 형식의 답변 생성 (temperature 0). 요약·원인·조치·출처·그림·후속 질문 항목 포함", "inp": "messages: list[dict]", "out": "dict (응답 JSON)", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "ask_back", "desc": "설비를 몰라 답이 갈리거나 근거 점수가 기준값에 못 미칠 때 \"확인되지 않음\"과 함께 선택지 2~3개를 버튼으로 제시하는 응답 생성", "inp": "info: QueryInfo, hits: list[Hit]", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/pipeline.py", "cls": "RagPipeline", "name": "resolve_ask_back", "desc": "사용자가 고른 선택지를 질문에 반영해 재검색 후 답변을 다시 생성", "inp": "question: str, choice: str, state: dict", "out": "dict (응답 JSON)", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/rag/validator.py", "cls": "AnswerValidator", "name": "validate_schema", "desc": "pydantic 모델(schemas.AnswerResponse)로 응답 JSON 형식 검사, 실패 시 1회 재요청 후 not_found", "inp": "answer: dict", "out": "bool", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/rag/validator.py", "cls": "AnswerValidator", "name": "verify_causes", "desc": "답변의 원인 id가 검색된 KB에 있는지 확인하고 없으면 제거", "inp": "answer: dict, hits: list[Hit]", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/rag/validator.py", "cls": "AnswerValidator", "name": "verify_quote", "desc": "인용문이 원문의 부분 문자열인지 확인, 아니면 KB 원문 인용으로 교체", "inp": "answer: dict, hits: list[Hit]", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/rag/validator.py", "cls": "AnswerValidator", "name": "check_language", "desc": "답변 언어가 한국어인지 확인, 아니면 재요청", "inp": "answer: dict", "out": "bool", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/safety.py", "cls": "SafetyRules", "name": "attach_safety", "desc": "safety_rules.json 규칙으로 매뉴얼 안전 문구(LOTO, 자격자 작업, 말림 주의 등)와 출처를 붙임 (LLM이 안전 문구를 만들지 않음)", "inp": "answer: dict, kb: list[dict]", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "set_equipment", "desc": "명판으로 인식한 설비(모델, 문서 id)를 대화 상태에 저장", "inp": "state: dict, model: Model", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "set_user", "desc": "로그인에 성공한 사원 정보(사원번호, 이름, 권한)를 대화 상태(gr.State, 서버 메모리)에 저장. 권한은 DB에서 읽은 값만 사용. 대화 기록 구분에 사용하며, 대화 초기화 시에도 유지", "inp": "state: dict, user: User", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "clear", "desc": "대화 초기화 버튼 처리: 설비 필터와 직전 맥락을 비워 전체 매뉴얼 검색으로 되돌림(reset_conversation 호출)", "inp": "state: dict", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "update_context", "desc": "직전 kb_ids·부품을 저장해 후속 질문 버튼(\"그럼 체인은?\")에 사용", "inp": "state: dict, answer: dict", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "save_history", "desc": "질문·답변 한 쌍을 화면의 대화 기록(로그창)에 추가하고, MySQL에 사원번호별로 저장. 로그아웃 후 다시 로그인해도 볼 수 있음", "inp": "state: dict, turn: dict", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "clear_user", "desc": "로그아웃 처리: 사원 정보와 관리자 모드를 비우고 설비 필터·직전 맥락·화면의 대화 기록을 모두 초기화 (clear와 달리 사원 정보까지 제거). DB에 저장된 대화 기록은 유지", "inp": "state: dict", "out": "dict", "sheet": "생성·검증 메소드 명세서"}, {"file": "chatbot/core/state.py", "cls": "ConversationState", "name": "load_history", "desc": "로그인한 사원의 과거 대화 기록을 MySQL에서 최신순으로 불러옴 (로그창 출력용)", "inp": "employee_id: str, limit: int", "out": "list[dict]", "sheet": "생성·검증 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "load_testset", "desc": "평가셋(testset.jsonl) 90문항과 개발셋 20문항을 읽음", "inp": "path: str", "out": "list[Case]", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "run_case", "desc": "문항 1개를 rag.answer로 실행하고 응답·시간 기록", "inp": "case: Case", "out": "Result", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "score_kb", "desc": "Top-1 KB 정확도, 검색 Recall@5 계산", "inp": "results: list[Result]", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "score_causes", "desc": "원인 재현율·정밀도 계산 (원인 id 기준)", "inp": "results: list[Result]", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "score_sources", "desc": "출처(문서, 페이지) 정확도 계산", "inp": "results: list[Result]", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "score_abstention", "desc": "모름 처리율, 과잉 거절률, 안전 문구 포함률 계산", "inp": "results: list[Result]", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "eval/run_eval.py", "cls": "Evaluator", "name": "write_report", "desc": "지표 CSV와 오답 목록을 results/{버전}_{날짜}.csv로 저장 (v0~v3 버전 비교용)", "inp": "scores: dict, results: list[Result]", "out": "None", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "load_logs", "desc": "선택한 기간의 질의 로그를 MySQL query_logs 테이블에서 읽어 표로 변환 (운영 현황 탭의 기간 선택과 연결)", "inp": "start: date, end: date, db: Database", "out": "DataFrame", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "usage_stats", "desc": "운영 현황 탭: 일별 질문 수, 입력 유형 비율(텍스트·명판 사진·손상 사진·그 외 사진), 설비 모델별 질문 수, 자주 묻는 증상 Top 10", "inp": "logs: DataFrame", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "quality_stats", "desc": "답변 품질 탭: 답을 못 찾은 비율, 안전 문구 포함률", "inp": "logs: DataFrame", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "system_stats", "desc": "시스템 탭: 단계별 응답 시간(p50·p95), 오류 비율, 평가 버전별 점수(v0~v3)", "inp": "logs: DataFrame, results_dir: str", "out": "dict", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "not_found_list", "desc": "답변 품질 탭 하위: 답을 못 찾은 질문 목록(시각·질문·설비·검색 점수·담당자 확인·KB 업데이트 필요) 출력. 담당자 확인·KB 업데이트 필요는 체크박스 열로 표시", "inp": "logs: DataFrame", "out": "DataFrame", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "save_review", "desc": "체크박스를 바꾸면 해당 로그의 담당자 확인·KB 업데이트 필요·처리자·처리 시각을 MySQL query_logs에 갱신(UPDATE). 실행 전 관리자 권한 확인", "inp": "log_id: int, reviewed: bool, kb_update_needed: bool, user: User", "out": "bool", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "kb_status", "desc": "KB 현황 탭: MySQL 문서 테이블에서 현재 청킹된 PDF 목록(문서명, 페이지 수, 청크 수, 색인 시각, 상태) 출력", "inp": "db: Database", "out": "DataFrame", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "add_pdf", "desc": "KB 현황 탭의 \"PDF 추가하기\": 업로드한 PDF를 data/raw/admin_add/에 저장하고 IndexBuilder.add_document를 호출해 추출 → KB 변환 → 청킹 → 색인. 목록 상태를 \"색인 중 → 완료/실패\"로 표시", "inp": "pdf: bytes, filename: str", "out": "bool, str", "sheet": "평가·대시보드 메소드 명세서"}, {"file": "chatbot/ui/dashboard.py", "cls": "AdminDashboard", "name": "build_admin_tab", "desc": "관리자 대시보드 화면 구성 (운영 현황·답변 품질·시스템·KB 현황 4개 탭, gr.Dataframe·gr.BarPlot·gr.LinePlot). 관리자 모드일 때만 표시", "inp": "없음", "out": "gr.Tab", "sheet": "평가·대시보드 메소드 명세서"}], "members": [{"name": "seram2002-wq", "role": "① PM·통합: 매뉴얼 선정·PDF 추출·llm.py·대화 상태·rag.answer 통합·로그 불러오기 / 화면 05 관리자 전환"}, {"name": "clipnpaper", "role": "② 로그인·답변 화면: 계정 로직·질문 이해·안전 문구·공통 레이아웃·평가셋·자동 채점 / 화면 00 로그인·02 답변 출력"}, {"name": "Rose-Rosie-Rose", "role": "③ 색인·평가: 레포 규칙·청킹·색인 생성·사진 판별·합성 명판·버전별 측정·오답 분석·문서 교체·백업 대책 / 화면 08 시스템"}, {"name": "wintery7", "role": "④ KB·사진: KB 스키마·용어집·KB 변환·검증·명판 판독·손상 분석·통합 테스트 / 화면 04 사진 첨부"}, {"name": "Y1OO5B", "role": "⑤ 검색·대시보드: 응답 스키마·로그 저장·RRF·리랭커·설비 필터·대시보드 틀 / 화면 01 채팅 시작·06 운영 현황·07 답변 품질"}, {"name": "daui1727", "role": "⑥ 생성·검증: config·ERD·계정 데이터·프롬프트·근거 검증·seed·시연 계정 데이터·DB 점검 / 화면 03 근거 부족·09 KB 현황"}], "tasks": [{"id": "1.1.1", "title": "주제 확정·기획서 작성 (현장 컨베이어 문제 해결 챗봇) (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.1.0. 프로젝트 계획", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "기획서", "prio": "P1", "features": [], "files": []}, {"id": "1.1.2", "title": "역할 분담·일정(WBS) 확정 (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.1.0. 프로젝트 계획", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "WBS", "prio": "P1", "features": [], "files": []}, {"id": "1.1.3", "title": "레포 규칙·.env.example·브랜치 규칙 공유 (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.1.0. 프로젝트 계획", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "레포 규칙 문서 · 파일: .gitignore, .env.example, README.md", "prio": "P1", "features": [], "files": [".env", ".gitignore", "README.md"]}, {"id": "1.2.1", "title": "공개 매뉴얼 선정 (Hytrol·Fenner·Intralox) 및 출처 목록 (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.2.0. 요구사항 분석", "type": "문서", "owner": "seram2002-wq", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "data/sources.csv", "prio": "P1", "features": [], "files": ["data/sources.csv"]}, {"id": "1.2.2", "title": "서비스 기능 정의서 작성·기능 ID 부여 (A·Q·E·I·C·M·D·V) (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.2.0. 요구사항 분석", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "서비스 기능 정의서", "prio": "P1", "features": [], "files": []}, {"id": "1.2.3", "title": "평가 지표·목표값 확정 (v0 점수 기준) (P1)", "phase": "1.0.0. 계획 및 요구사항 분석", "step": "1.2.0. 요구사항 분석", "type": "문서", "owner": "clipnpaper", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "평가 지표표", "prio": "P1", "features": [], "files": []}, {"id": "2.1.1", "title": "플로우 차트 (로그인·채팅·사진·관리자 대시보드) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "플로우 차트", "prio": "P1", "features": [], "files": []}, {"id": "2.1.2", "title": "화면 설계 (로그인·채팅·관리자 4개 탭) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "화면", "owner": "공통", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "화면 설계서", "prio": "P1", "features": [], "files": []}, {"id": "2.1.3", "title": "KB 스키마·원인 id 규칙 (kb_id#c1) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "wintery7", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "KB 스키마 · 파일: kb/", "prio": "P1", "features": [], "files": ["kb"]}, {"id": "2.1.4", "title": "응답 JSON 스키마 (요약·원인·조치·출처·그림·후속 질문) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "Y1OO5B", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "응답 스키마 · 파일: chatbot/core/schemas.py", "prio": "P1", "features": [], "files": ["chatbot/core/schemas.py"]}, {"id": "2.1.5", "title": "메소드 명세서 (공통·화면/데이터·KB/검색/멀티모달/생성·검증/평가·대시보드) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "기능명세서", "prio": "P1", "features": [], "files": []}, {"id": "2.1.6", "title": "ERD·테이블 정의서 (users, chat_logs, chat_history, kb_gaps, documents, eval_results) (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "daui1727", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "ERD · 파일: chatbot/db/schema.sql", "prio": "P1", "features": [], "files": ["chatbot/db/schema.sql"]}, {"id": "2.1.7", "title": "폴더 구조 (P1)", "phase": "2.0.0. 설계", "step": "2.1.0. 설계", "type": "문서", "owner": "공통", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "폴더 구조도", "prio": "P1", "features": [], "files": []}, {"id": "3.1.1", "title": "환경 설정 config.py (API 키·모델명·경로) 및 사용 가능 모델 확인 (P1)", "phase": "3.0.0. 개발", "step": "3.1.0. 초기 세팅·공통", "type": "로직", "owner": "daui1727", "start": "2026.10.22", "end": "2026.10.22", "status": "", "output": "Settings.load", "prio": "P1", "features": [], "files": ["chatbot/core/config.py"]}, {"id": "3.1.2", "title": "LLM 클라이언트 llm.py (chat·vision·embed, 재시도 3회·임베딩 캐시) (P1)", "phase": "3.0.0. 개발", "step": "3.1.0. 초기 세팅·공통", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "llm.py", "prio": "P1", "features": [], "files": ["chatbot/rag/llm.py"]}, {"id": "3.1.3", "title": "요청 로그 logger.py → chat_logs 테이블 저장 (log_request, 평가 로그 source=eval 구분) (P1) — M-02·M-03·M-04", "phase": "3.0.0. 개발", "step": "3.1.0. 초기 세팅·공통", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "chat_logs 테이블", "prio": "P1", "features": ["M-02", "M-03", "M-04"], "files": ["chatbot/core/logger.py"]}, {"id": "3.1.4", "title": "MySQL DB 스키마 생성 db/schema.sql·연결 모듈 db.py (SSL) (P1)", "phase": "3.0.0. 개발", "step": "3.1.0. 초기 세팅·공통", "type": "로직", "owner": "공통", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "db/schema.sql, db.py, 접속 정보는 .env", "prio": "P1", "features": [], "files": [".env", "chatbot/db/db.py", "chatbot/db/schema.sql"]}, {"id": "3.2.1", "title": "users 테이블·초기 계정 넣는 스크립트 (비밀번호 해시) (P1) — A-01", "phase": "3.0.0. 개발", "step": "3.2.0. 계정", "type": "로직", "owner": "daui1727", "start": "2026.10.23", "end": "2026.10.23", "status": "", "output": "users 테이블 · 파일: scripts/seed.py, chatbot/db/schema.sql", "prio": "P1", "features": ["A-01"], "files": ["chatbot/db/schema.sql", "scripts/seed.py"]}, {"id": "3.2.2", "title": "로그인 로직 authenticate·set_user (users 테이블 대조) (P1) — A-01", "phase": "3.0.0. 개발", "step": "3.2.0. 계정", "type": "로직", "owner": "clipnpaper", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "로그인 동작 확인 · 파일: chatbot/core/auth.py", "prio": "P1", "features": ["A-01"], "files": ["chatbot/core/auth.py", "chatbot/core/state.py"]}, {"id": "3.2.3", "title": "로그아웃 로직 clear_user (사원 정보·관리자 모드·설비 필터 초기화) (P1) — A-02", "phase": "3.0.0. 개발", "step": "3.2.0. 계정", "type": "로직", "owner": "clipnpaper", "start": "2026.10.26", "end": "2026.10.26", "status": "", "output": "로그아웃 동작 확인 · 파일: chatbot/core/auth.py", "prio": "P1", "features": ["A-02"], "files": ["chatbot/core/auth.py", "chatbot/core/state.py"]}, {"id": "3.3.1", "title": "PDF 텍스트·표·그림 위치 추출, 섹션 분리 (extract_text, split_sections) (P1) — D-01", "phase": "3.0.0. 개발", "step": "3.3.0. 데이터·KB", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "추출 결과 샘플", "prio": "P1", "features": ["D-01"], "files": ["chatbot/rag/document_processor.py"]}, {"id": "3.3.2", "title": "표·그림 멀티모달 파싱 crop_regions (영역 이미지 → 비전 모델 → 표 Markdown·그림 영어 설명, data/interim 저장) (P1) — D-01", "phase": "3.0.0. 개발", "step": "3.3.0. 데이터·KB", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "표 추출 캡처", "prio": "P1", "features": ["D-01"], "files": ["data/interim"]}, {"id": "3.3.3", "title": "한·영 용어집·모델 목록 (glossary.csv, models.csv) (P1) — Q-01", "phase": "3.0.0. 개발", "step": "3.3.0. 데이터·KB", "type": "로직", "owner": "wintery7", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "glossary.csv, models.csv", "prio": "P1", "features": ["Q-01"], "files": ["data/glossary.csv", "data/models.csv"]}, {"id": "3.3.4", "title": "트러블슈팅·점검 KB 변환 (P0 10/23 → P1 10/27) (P1) — D-02", "phase": "3.0.0. 개발", "step": "3.3.0. 데이터·KB", "type": "로직", "owner": "wintery7", "start": "2026.10.23", "end": "2026.10.27", "status": "", "output": "kb/troubleshooting, kb/maintenance", "prio": "P1", "features": ["D-02"], "files": ["kb/maintenance", "kb/troubleshooting"]}, {"id": "3.3.5", "title": "같은 표 병합·KB 검증 (merge_applies_to, validate_kb) (P2) — D-02", "phase": "3.0.0. 개발", "step": "3.3.0. 데이터·KB", "type": "로직", "owner": "wintery7", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "KB 검증 결과", "prio": "P2", "features": ["D-02"], "files": ["chatbot/rag/document_processor.py"]}, {"id": "3.4.1", "title": "섹션 청킹 chunk_sections (300~600토큰, 겹침 80, 표·그림은 1개 청크 · chunk_type·image_path 메타데이터) (P1) — D-03", "phase": "3.0.0. 개발", "step": "3.4.0. 하이브리드 검색", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.23", "end": "2026.10.23", "status": "", "output": "청크 샘플", "prio": "P1", "features": ["D-03"], "files": ["build_index.py"]}, {"id": "3.4.2", "title": "벡터(Chroma)·BM25 색인, python build_index.py 한 번에 재생성 (P1) — D-03", "phase": "3.0.0. 개발", "step": "3.4.0. 하이브리드 검색", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "build_index.py · 파일: index/", "prio": "P1", "features": ["D-03"], "files": ["build_index.py", "index"]}, {"id": "3.4.3", "title": "BM25·벡터 검색 → RRF(k=60) 결합 (P1) — Q-01", "phase": "3.0.0. 개발", "step": "3.4.0. 하이브리드 검색", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.26", "end": "2026.10.26", "status": "", "output": "검색 결과 캡처 · 파일: chatbot/rag/retriever.py", "prio": "P1", "features": ["Q-01"], "files": ["chatbot/rag/retriever.py"]}, {"id": "3.4.4", "title": "리랭커 rerank (bge-reranker-v2-m3) (P2) — Q-01", "phase": "3.0.0. 개발", "step": "3.4.0. 하이브리드 검색", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "리랭킹 전후 비교 · 파일: chatbot/rag/retriever.py", "prio": "P2", "features": ["Q-01"], "files": ["chatbot/rag/retriever.py"]}, {"id": "3.4.5", "title": "설비 필터·확인되지 않음 기준값 (개발셋으로 결정, 예시 0.55) (P1) — Q-03·C-01", "phase": "3.0.0. 개발", "step": "3.4.0. 하이브리드 검색", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "기준값 결정 근거 · 파일: chatbot/rag/retriever.py", "prio": "P1", "features": ["Q-03", "C-01"], "files": ["chatbot/rag/retriever.py"]}, {"id": "3.5.1", "title": "질문 이해·검색어 변환 (understand_question, rewrite_query) (P1) — Q-01·Q-02", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "clipnpaper", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "질문 유형 분류 결과", "prio": "P1", "features": ["Q-01", "Q-02"], "files": ["chatbot/pipeline.py"]}, {"id": "3.5.2", "title": "안전 문구 safety.py·kb/safety_rules.json (P1) — E-02", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "clipnpaper", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "safety_rules.json", "prio": "P1", "features": ["E-02"], "files": ["chatbot/core/safety.py", "data/safety_rules.json"]}, {"id": "3.5.3", "title": "프롬프트·답변 생성 (build_prompt, generate, temperature 0) (P1) - E-06", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "daui1727", "start": "2026.10.26", "end": "2026.10.26", "status": "", "output": "프롬프트 문서 · 파일: chatbot/rag/prompts.py", "prio": "P1", "features": ["E-06"], "files": ["chatbot/pipeline.py", "chatbot/rag/prompts.py"]}, {"id": "3.5.4", "title": "근거 검증 validator.py (스키마·원인 id·인용문·한국어) (P1) — E-01", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "daui1727", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "검증 전후 비교", "prio": "P1", "features": ["E-01"], "files": ["chatbot/rag/validator.py"]}, {"id": "3.5.5", "title": "대화 상태 state.py (설비·직전 맥락·대화 기록) (P1) — C-01·C-02·C-03·Q-05", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "state.py", "prio": "P1", "features": ["C-01", "C-02", "C-03", "Q-05"], "files": ["chatbot/core/state.py"]}, {"id": "3.5.6", "title": "질의응답 진입점 rag.answer 통합 (10/27 실제 연결) (P1) — Q-01", "phase": "3.0.0. 개발", "step": "3.5.0. 답변 생성·검증", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "rag.answer 실행 결과 · 파일: chatbot/pipeline.py", "prio": "P1", "features": ["Q-01"], "files": ["chatbot/pipeline.py"]}, {"id": "3.6.1", "title": "사진 판별 classify_image (명판 / 손상 / 그 외) (P1) — I-01", "phase": "3.0.0. 개발", "step": "3.6.0. 사진 입력 (멀티모달)", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "판별 결과표", "prio": "P1", "features": ["I-01"], "files": ["chatbot/vision/vision.py"]}, {"id": "3.6.2", "title": "합성 명판 20장 생성 (P1) — I-02", "phase": "3.0.0. 개발", "step": "3.6.0. 사진 입력 (멀티모달)", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.23", "end": "2026.10.23", "status": "", "output": "eval/images/nameplate/", "prio": "P1", "features": ["I-02"], "files": ["eval/images"]}, {"id": "3.6.3", "title": "명판 판독·모델 매칭 (read_nameplate, normalize_model, match_model) (P1) — I-02", "phase": "3.0.0. 개발", "step": "3.6.0. 사진 입력 (멀티모달)", "type": "로직", "owner": "wintery7", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "명판 인식 캡처", "prio": "P1", "features": ["I-02"], "files": ["chatbot/vision/vision.py"]}, {"id": "3.6.4", "title": "손상 사진 분석·damage_map.csv (확신도 0.6 미만 재촬영) (P2) — I-03", "phase": "3.0.0. 개발", "step": "3.6.0. 사진 입력 (멀티모달)", "type": "로직", "owner": "wintery7", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "손상 분석 캡처", "prio": "P2", "features": ["I-03"], "files": ["data/damage_map.csv"]}, {"id": "3.7.1", "title": "공통 레이아웃 build_ui (사이드바·채팅 영역·관리자 탭 틀, 가짜 응답 동작 10/23) (P1)", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "clipnpaper", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "화면 골격 캡처", "prio": "P1", "features": [], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.7.2", "title": "[00 로그인] 로그인·로그아웃 화면 (on_login, on_logout, 오류·미입력 안내) (P1) — A-01·A-02", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "clipnpaper", "start": "2026.10.23", "end": "2026.10.26", "status": "", "output": "00 화면 캡처", "prio": "P1", "features": ["A-01", "A-02"], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.7.3", "title": "[01 채팅 시작] 사이드바: 설비 표시·예시 질문·대화 기록·대화 초기화 (show_examples, show_history, reset_conversation) (P2) — C-01·C-02·C-03·Q-06", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "Y1OO5B", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "01 화면 캡처", "prio": "P2", "features": ["C-01", "C-02", "C-03", "Q-06"], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.7.4", "title": "[02 답변 출력] 채팅 처리·답변 카드 (요약·안전 문구·원인·조치·출처·그림)·후속 질문 버튼 (on_submit, render_answer, on_follow_up) (P1) — Q-01·E-01·E-02·Q-05", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "clipnpaper", "start": "2026.10.26", "end": "2026.10.27", "status": "", "output": "02 화면 캡처", "prio": "P1", "features": ["Q-01", "E-01", "E-02", "Q-05"], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.7.5", "title": "[03 사진 첨부] 명판 인식 결과·손상 분석 결과·재촬영 안내 (on_image) (P1) — I-01·I-02·I-03", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "wintery7", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "04 화면 캡처", "prio": "P1", "features": ["I-01", "I-02", "I-03"], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.7.6", "title": "[04 관리자 전환] 관리자 전환·해제·권한 없음 Alert (change_admin_mode, exit_admin_mode) (P1) — M-01", "phase": "3.0.0. 개발", "step": "3.7.0. Gradio 화면", "type": "화면", "owner": "seram2002-wq", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "05 화면 캡처", "prio": "P1", "features": ["M-01"], "files": ["chatbot/ui/gradio_app.py"]}, {"id": "3.8.1", "title": "로그 불러오기 load_logs (chat_logs 기간 조회, source=eval 제외) (P1) — M-02·M-03·M-04", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "load_logs", "prio": "P1", "features": ["M-02", "M-03", "M-04"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "3.8.2", "title": "대시보드 틀 build_admin_tab (4개 탭·기간 선택·뒤로가기) (P1) — M-01", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "화면", "owner": "Y1OO5B", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "대시보드 틀 캡처", "prio": "P1", "features": ["M-01"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "3.8.3", "title": "[05 운영 현황] 일별 질문 수·입력 유형 비율·설비별 질문 수·증상 Top 10 (usage_stats) (P1) — M-02", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "화면", "owner": "Y1OO5B", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "06 화면 캡처", "prio": "P1", "features": ["M-02"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "3.8.4", "title": "[06 답변 품질] 못 찾은 비율·안전 문구 포함률·못 찾은 질문 목록·검토 상태 저장 kb_gaps (quality_stats, not_found_list) (P2) — M-03·M-05", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "화면", "owner": "Y1OO5B", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "07 화면 캡처", "prio": "P2", "features": ["M-03", "M-05"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "3.8.5", "title": "[07 시스템] 단계별 응답 시간 p50·p95·오류 비율·평가 버전별 점수 (system_stats) (P2) — M-04·V-02", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "화면", "owner": "Rose-Rosie-Rose", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "08 화면 캡처", "prio": "P2", "features": ["M-04", "V-02"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "3.8.6", "title": "[08 KB 현황] 청킹된 PDF 목록·PDF 추가하기 (kb_status, add_pdf → 색인 재생성) (P1) — M-06", "phase": "3.0.0. 개발", "step": "3.8.0. 관리자 대시보드", "type": "화면", "owner": "daui1727", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "09 화면 캡처", "prio": "P1", "features": ["M-06"], "files": ["chatbot/ui/dashboard.py"]}, {"id": "4.1.1", "title": "평가셋 90문항(표 질문 10·그림 질문 10 포함)·개발셋 20문항", "phase": "4.0.0. 테스트 및 평가", "step": "4.1.0. 평가", "type": "문서", "owner": "seram2002-wq", "start": "2026.10.22", "end": "2026.10.23", "status": "", "output": "testset.jsonl, devset.jsonl", "prio": "", "features": [], "files": ["eval/devset.jsonl", "eval/testset.jsonl"]}, {"id": "4.1.2", "title": "자동 채점 eval/run_eval.py (KB·원인·출처·모름 처리) (P1) — V-01", "phase": "4.0.0. 테스트 및 평가", "step": "4.1.0. 평가", "type": "로직", "owner": "clipnpaper", "start": "2026.10.23", "end": "2026.10.27", "status": "", "output": "run_eval.py", "prio": "P1", "features": ["V-01"], "files": ["eval/run_eval.py"]}, {"id": "4.1.3", "title": "버전별 측정 v0 → v3 (v2 = 멀티모달 파싱 추가 전후 비교)", "phase": "4.0.0. 테스트 및 평가", "step": "4.1.0. 평가", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.26", "end": "2026.10.29", "status": "", "output": "results/{버전}_{날짜}.csv", "prio": "", "features": [], "files": ["eval/results"]}, {"id": "4.1.4", "title": "오답 분석 (원인: 추출/검색/생성) (P2) — V-02", "phase": "4.0.0. 테스트 및 평가", "step": "4.1.0. 평가", "type": "문서", "owner": "Rose-Rosie-Rose", "start": "2026.10.29", "end": "2026.10.29", "status": "", "output": "오답 분석표 · 파일: eval/results/", "prio": "P2", "features": ["V-02"], "files": ["eval/results"]}, {"id": "4.2.1", "title": "테스트 시나리오 작성 (P1)", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "문서", "owner": "wintery7", "start": "2026.10.27", "end": "2026.10.27", "status": "", "output": "테스트 시나리오 · 파일: tests/", "prio": "P1", "features": [], "files": ["tests"]}, {"id": "4.2.2", "title": "통합 테스트·버그 수정 (P1)", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "wintery7", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "테스트 결과서 · 파일: tests/", "prio": "P1", "features": [], "files": ["tests"]}, {"id": "4.2.3", "title": "예외 점검: PDF 추가하기 (깨진·암호·스캔본 PDF, PDF 아닌 파일, 같은 파일명) → 실패 안내·색인 유지 (P1) — M-06", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "daui1727", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "예외 결과표 · 파일: build_index.py, chatbot/ui/dashboard.py", "prio": "P1", "features": ["M-06"], "files": ["build_index.py", "chatbot/ui/dashboard.py"]}, {"id": "4.2.4", "title": "예외 점검: 사진 입력 (흐린 사진, 명판·손상 아닌 사진, 큰 파일) → 재촬영 안내 (P2) — I-01", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "wintery7", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "예외 결과표 · 파일: chatbot/vision/vision.py", "prio": "P2", "features": ["I-01"], "files": ["chatbot/vision/vision.py"]}, {"id": "4.2.5", "title": "예외 점검: 질문 입력 (빈 질문, 아주 긴 질문, 범위 밖·영어 질문) → 안내·확인되지 않음 (P1) — Q-03", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "clipnpaper", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "예외 결과표 · 파일: chatbot/pipeline.py", "prio": "P1", "features": ["Q-03"], "files": ["chatbot/pipeline.py"]}, {"id": "4.2.6", "title": "예외 점검: DB·API (DB서버 접속 끊김, OpenAI 타임아웃) → 오류 안내·로그 기록 (P1)", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.27", "end": "2026.10.28", "status": "", "output": "예외 결과표 · 파일: chatbot/db/db.py, chatbot/rag/llm.py", "prio": "P1", "features": [], "files": ["chatbot/db/db.py", "chatbot/rag/llm.py"]}, {"id": "4.2.7", "title": "문서 교체 점검: 문서 폴더 교체 후 build_index.py 재생성 (P3) — D-04", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "교체 결과 캡처", "prio": "P3", "features": ["D-04"], "files": ["build_index.py"]}, {"id": "4.2.8", "title": "코드 마감 (10/28 17:50 main 동결) (P1)", "phase": "4.0.0. 테스트 및 평가", "step": "4.2.0. 통합 테스트", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "main 태그", "prio": "P1", "features": [], "files": []}, {"id": "5.1.1", "title": "seed 스크립트 재실행 점검 (schema.sql + 초기 계정·데모 로그, 여러 번 돌려도 안전) (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "daui1727", "start": "2026.10.29", "end": "2026.10.29", "status": "", "output": "seed.py", "prio": "P1", "features": [], "files": ["chatbot/db/schema.sql", "scripts/seed.py"]}, {"id": "5.1.2", "title": "시연용 계정 준비 (일반 사원·관리자, 비밀번호는 문서에 적지 않음) (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "clipnpaper", "start": "2026.10.29", "end": "2026.10.29", "status": "", "output": "계정 목록(비밀번호 제외) · 파일: scripts/seed.py", "prio": "P1", "features": [], "files": ["scripts/seed.py"]}, {"id": "5.1.3", "title": "시연 PC 실행 점검 (.env의 DB 접속 정보·ca.pem·색인 파일·API 키) (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "seram2002-wq", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "실행 체크리스트 · 파일: .env, certs/, index/", "prio": "P1", "features": [], "files": [".env", "certs", "index"]}, {"id": "5.1.4", "title": "다른 팀원 PC에서 재현 확인 (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "Y1OO5B", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "재현 체크리스트 · 파일: README.md, requirements.txt", "prio": "P1", "features": [], "files": ["README.md", "requirements.txt"]}, {"id": "5.1.5", "title": "백업 대책 (mysqldump 백업·로컬 MySQL 대체 실행·시연 녹화본) (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "Rose-Rosie-Rose", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "백업 파일·녹화본 · 파일: chatbot/db/schema.sql", "prio": "P1", "features": [], "files": ["chatbot/db/schema.sql"]}, {"id": "5.1.6", "title": "Aiven 서비스 켜짐·SSL 접속 확인 (발표 전날·당일 아침, 꺼져 있으면 재시작) (P1)", "phase": "5.0.0. 시연 환경", "step": "5.1.0. 시연 환경 (MySQL)", "type": "로직", "owner": "daui1727", "start": "2026.10.30", "end": "2026.11.02", "status": "", "output": "접속 확인 캡처 · 파일: certs/, chatbot/db/db.py, scripts/test_db.py", "prio": "P1", "features": [], "files": ["certs", "chatbot/db/db.py", "scripts/test_db.py"]}, {"id": "6.1.1", "title": "오류 메시지·로딩 표시 통일 (화면 00~09 문구·톤 맞추기, 코드 마감 전) (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.1.0. 문서", "type": "화면", "owner": "공통", "start": "2026.10.28", "end": "2026.10.28", "status": "", "output": "문구 목록 · 파일: chatbot/ui/gradio_app.py, chatbot/ui/dashboard.py", "prio": "P1", "features": [], "files": ["chatbot/ui/dashboard.py", "chatbot/ui/gradio_app.py"]}, {"id": "6.1.2", "title": "README 완성 (설치·실행·평가 방법) (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.1.0. 문서", "type": "문서", "owner": "공통", "start": "2026.10.29", "end": "2026.10.30", "status": "", "output": "README · 파일: README.md", "prio": "P1", "features": [], "files": ["README.md"]}, {"id": "6.1.3", "title": "시연 영상 촬영 (2~3분) (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.1.0. 문서", "type": "문서", "owner": "공통", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "시연 영상", "prio": "P1", "features": [], "files": []}, {"id": "6.1.4", "title": "개선 이슈 정리·KPT 회고 (P2)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.1.0. 문서", "type": "문서", "owner": "공통", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "개선 이슈 목록·회고", "prio": "P2", "features": [], "files": []}, {"id": "6.2.1", "title": "발표 자료 완성·리허설 (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.2.0. 제출 및 발표", "type": "문서", "owner": "공통", "start": "2026.10.29", "end": "2026.10.30", "status": "", "output": "발표 자료", "prio": "P1", "features": [], "files": []}, {"id": "6.2.2", "title": "필수 제출 자료 업로드 (구글 드라이브) (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.2.0. 제출 및 발표", "type": "문서", "owner": "seram2002-wq", "start": "2026.10.30", "end": "2026.10.30", "status": "", "output": "제출 자료", "prio": "P1", "features": [], "files": []}, {"id": "6.2.3", "title": "프로젝트 발표 (11/02) (P1)", "phase": "6.0.0. 마무리 및 발표 (공통)", "step": "6.2.0. 제출 및 발표", "type": "문서", "owner": "seram2002-wq", "start": "2026.11.02", "end": "2026.11.02", "status": "", "output": "", "prio": "P1", "features": [], "files": []}], "edges": [{"s": "chatbot/core/config.py", "t": ".env", "kind": "uses", "labels": ["load ↔ .env"]}, {"s": "chatbot/core/auth.py", "t": "scripts/seed.py", "kind": "uses", "labels": ["load_users ↔ seed.py"]}, {"s": "chatbot/core/auth.py", "t": "chatbot/core/schemas.py", "kind": "call", "labels": ["restore_session → User"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/core/schemas.py", "kind": "call", "labels": ["build_ui → User"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/core/auth.py", "kind": "call", "labels": ["on_load → AuthManager.restore_session", "on_login → AuthManager.create_session", "on_logout → AuthManager.delete_session"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/core/state.py", "kind": "call", "labels": ["on_logout → ConversationState.clear_user", "show_history → ConversationState.load_history"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/pipeline.py", "kind": "call", "labels": ["on_submit → RagPipeline.answer"]}, {"s": "chatbot/core/schemas.py", "t": "data/models.csv", "kind": "uses", "labels": ["(데이터 클래스) ↔ models.csv"]}, {"s": "chatbot/rag/document_processor.py", "t": "chatbot/core/schemas.py", "kind": "call", "labels": ["extract_text → Page"]}, {"s": "chatbot/rag/document_processor.py", "t": "chatbot/rag/llm.py", "kind": "call", "labels": ["crop_table → LLMClient.vision"]}, {"s": "chatbot/rag/glossary.py", "t": "data/glossary.csv", "kind": "uses", "labels": ["load_glossary ↔ glossary.csv"]}, {"s": "chatbot/rag/glossary.py", "t": "data/models.csv", "kind": "uses", "labels": ["load_models ↔ models.csv"]}, {"s": "build_index.py", "t": "chatbot/rag/document_processor.py", "kind": "call", "labels": ["add_document → KbBuilder", "add_document → PdfExtractor", "main → KbBuilder", "main → PdfExtractor"]}, {"s": "chatbot/vision/vision.py", "t": "data/models.csv", "kind": "uses", "labels": ["match_model ↔ models.csv"]}, {"s": "chatbot/vision/vision.py", "t": "data/damage_map.csv", "kind": "uses", "labels": ["map_damage_to_kb ↔ damage_map.csv"]}, {"s": "chatbot/pipeline.py", "t": "chatbot/core/logger.py", "kind": "call", "labels": ["answer → RequestLogger.log_request"]}, {"s": "chatbot/rag/validator.py", "t": "chatbot/core/schemas.py", "kind": "call", "labels": ["validate_schema → AnswerResponse"]}, {"s": "chatbot/core/safety.py", "t": "data/safety_rules.json", "kind": "uses", "labels": ["attach_safety ↔ safety_rules.json"]}, {"s": "eval/run_eval.py", "t": "eval/testset.jsonl", "kind": "uses", "labels": ["load_testset ↔ testset.jsonl"]}, {"s": "eval/run_eval.py", "t": "chatbot/pipeline.py", "kind": "call", "labels": ["run_case → RagPipeline.answer"]}, {"s": "chatbot/ui/dashboard.py", "t": "build_index.py", "kind": "call", "labels": ["add_pdf → IndexBuilder.add_document"]}, {"s": "chatbot/core/config.py", "t": "chatbot/db/db.py", "kind": "data", "labels": ["Settings"]}, {"s": "chatbot/core/auth.py", "t": "chatbot/core/state.py", "kind": "data", "labels": ["User"]}, {"s": "chatbot/core/auth.py", "t": "chatbot/ui/dashboard.py", "kind": "data", "labels": ["User"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/core/auth.py", "kind": "data", "labels": ["User"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/core/state.py", "kind": "data", "labels": ["User"]}, {"s": "chatbot/ui/gradio_app.py", "t": "chatbot/ui/dashboard.py", "kind": "data", "labels": ["User"]}, {"s": "chatbot/db/db.py", "t": "chatbot/core/auth.py", "kind": "data", "labels": ["Database"]}, {"s": "chatbot/db/db.py", "t": "chatbot/ui/dashboard.py", "kind": "data", "labels": ["Database"]}, {"s": "chatbot/rag/document_processor.py", "t": "build_index.py", "kind": "data", "labels": ["Section"]}, {"s": "chatbot/rag/glossary.py", "t": "chatbot/core/state.py", "kind": "data", "labels": ["Model"]}, {"s": "chatbot/rag/retriever.py", "t": "chatbot/pipeline.py", "kind": "data", "labels": ["Hit"]}, {"s": "chatbot/rag/retriever.py", "t": "chatbot/rag/validator.py", "kind": "data", "labels": ["Hit"]}, {"s": "chatbot/vision/vision.py", "t": "chatbot/core/state.py", "kind": "data", "labels": ["Model"]}]};
+
+/* ---------------- 데이터 준비 ---------------- */
+const MEMBER_COLORS=["#e5484d","#3b82f6","#12a594","#d97706","#8e4ec6","#e93d82","#0091ff","#5b6b2c"];
+const FOLDER_COLORS={chatbot:"#3b6ef5",data:"#1f9d55",kb:"#12a594",eval:"#d9822b",tests:"#8e4ec6",
+  scripts:"#e93d82",index:"#8a94a6",certs:"#8a94a6"};
+const EDGE_KINDS={call:{label:"호출",desc:"메소드 설명에 다른 클래스가 나옴"},
+  data:{label:"데이터 흐름",desc:"A의 출력 타입 = B의 입력 타입"},
+  uses:{label:"데이터 파일",desc:"CSV·JSON 등 파일을 읽거나 씀"}};
+const COMMON="공통";
+
+const nodes=new Map(D.nodes.map(n=>[n.id,{...n,children:[],x:0,y:0,vx:0,vy:0}]));
+for(const n of nodes.values()) if(n.parent!==null) nodes.get(n.parent).children.push(n.id);
+const members=D.members.map((m,i)=>({...m,color:MEMBER_COLORS[i%MEMBER_COLORS.length]}));
+const memberColor=name=>(members.find(m=>m.name===name)||{color:"#8a94a6"}).color;
+const tasksByFile=new Map(), methodsByFile=new Map();
+for(const t of D.tasks) for(const f of t.files){ if(!tasksByFile.has(f)) tasksByFile.set(f,[]); tasksByFile.get(f).push(t); }
+for(const m of D.methods){ if(!methodsByFile.has(m.file)) methodsByFile.set(m.file,[]); methodsByFile.get(m.file).push(m); }
+
+const descendants=id=>{const out=[];const st=[id];while(st.length){const c=st.pop();out.push(c);st.push(...nodes.get(c).children);}return out;};
+const ancestors=id=>{const out=[];let c=nodes.get(id);while(c&&c.parent!==null){out.push(c.parent);c=nodes.get(c.parent);}return out;};
+const tasksUnder=id=>{const s=new Map();for(const d of descendants(id))for(const t of tasksByFile.get(d)||[])s.set(t.id,t);return[...s.values()];};
+// 담당자는 데이터가 바뀌지 않으므로 한 번만 계산 (프레임마다 부름)
+const ownersCache=new Map();
+const ownersOf=id=>{if(!ownersCache.has(id)){const s=new Set();for(const t of tasksUnder(id))s.add(t.owner||COMMON);
+  ownersCache.set(id,[...s].sort((a,b)=>(a===COMMON)-(b===COMMON)));}return ownersCache.get(id);};
+const colorOf=n=>n.kind==="root"?"var(--accent)":FOLDER_COLORS[n.top]||"#667085";
+
+
+/* ---------------- 상태 ---------------- */
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("map:"+k))??d}catch{return d}},
+  set(k,v){try{localStorage.setItem("map:"+k,JSON.stringify(v))}catch{}}};
+const S={expanded:new Set(store.get("expanded",[])),selected:null,member:null,
+  kinds:new Set(store.get("kinds",["call","data","uses"])),view:{x:0,y:0,k:1}};
+const isVisible=id=>id===""||ancestors(id).every(a=>S.expanded.has(a));
+const visibleRep=id=>{let c=id;while(!isVisible(c))c=nodes.get(c).parent;return c;};
+
+/* ---------------- SVG 헬퍼 ---------------- */
+const NS="http://www.w3.org/2000/svg";
+const $=id=>document.getElementById(id);
+const el=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const radius=n=>n.kind==="root"?30:n.kind==="dir"?13:8;
+
+for(const k in EDGE_KINDS){
+  const m=el("marker",{id:"arr-"+k,viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:9,markerHeight:9,markerUnits:"userSpaceOnUse",orient:"auto-start-reverse"},$("defs"));
+  el("path",{d:"M0,1 L9,5 L0,9 z",fill:`var(--${k})`},m);
+}
+
+/* ---------------- 애니메이션 공통 ---------------- */
+const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const APPEAR_MS=420, LEAVE_MS=300, STAGGER_MS=32, RIPPLE_MS=850, PARTICLE_SPEED=95;
+const clamp01=v=>v<0?0:v>1?1:v;
+const ease={
+  outBack:t=>{const c1=1.70158,c3=c1+1;return 1+c3*(t-1)**3+c1*(t-1)**2;},
+  inOut:t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2,
+  in:t=>t*t*t,
+};
+const bez=(g,u)=>{const v=1-u;return[v*v*g.x1+2*v*u*g.cx+u*u*g.x2,v*v*g.y1+2*v*u*g.cy+u*u*g.y2];};
+
+// 한 개의 requestAnimationFrame 루프가 물리·카메라·등장/퇴장·입자를 모두 돌림
+let alpha=1, rafId=0, dirty=true, transitioning=false, cam=null;
+function kick(){dirty=true;if(!rafId)rafId=requestAnimationFrame(loop);}
+function reheat(a=1){alpha=Math.max(alpha,a);kick();}
+function loop(t){
+  rafId=0;
+  const physics=alpha>.02;
+  if(physics)step();
+  if(cam)stepCamera(t);
+  if(physics||cam||dirty||transitioning){transitioning=draw(t);dirty=false;}
+  const fx=drawFx(t);
+  if(physics||cam||transitioning||fx)rafId=requestAnimationFrame(loop);
+}
+
+/* ---------------- 레이아웃 (간단한 force) ---------------- */
+function visibleNodes(){return[...nodes.values()].filter(n=>isVisible(n.id));}
+function step(){
+  const vs=visibleNodes();
+  const root=nodes.get("");root.x=0;root.y=0;
+  // 반발
+  for(let i=0;i<vs.length;i++)for(let j=i+1;j<vs.length;j++){
+    const a=vs[i],b=vs[j];let dx=b.x-a.x,dy=b.y-a.y;let d2=dx*dx+dy*dy;
+    if(d2<1){dx=Math.random()-.5;dy=Math.random()-.5;d2=1;}
+    const same=a.parent===b.parent;
+    const f=(same?1500:3000)*alpha/d2, d=Math.sqrt(d2);
+    a.vx-=dx/d*f;a.vy-=dy/d*f;b.vx+=dx/d*f;b.vy+=dy/d*f;
+  }
+  // 부모-자식 스프링
+  for(const n of vs){if(n.parent===null)continue;const p=nodes.get(n.parent);
+    const rest=n.parent===""?(n.kind==="dir"?170:120):(n.kind==="dir"?100:75);
+    const dx=n.x-p.x,dy=n.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-rest)*.06*alpha;
+    n.vx-=dx/d*f;n.vy-=dy/d*f;if(p.id!==""){p.vx+=dx/d*f*.5;p.vy+=dy/d*f*.5;}
+  }
+  // 한 프레임 이동량 상한: 여러 폴더를 한꺼번에 펼쳐도 노드가 튕겨 나가지 않게
+  for(const n of vs){if(n.id===""||n.fixed)continue;n.vx*=.6;n.vy*=.6;
+    const sp=Math.hypot(n.vx,n.vy);if(sp>24){n.vx*=24/sp;n.vy*=24/sp;}
+    n.x+=n.vx;n.y+=n.vy;}
+  alpha*=.985;
+}
+
+function expand(id,on=!S.expanded.has(id)){
+  const n=nodes.get(id);if(n.kind==="file")return;
+  const t=performance.now();
+  if(on){S.expanded.add(id);
+    const p=n.parent!==null?nodes.get(n.parent):null;
+    const base=p?Math.atan2(n.y-p.y,n.x-p.x):-Math.PI/2;
+    // 자식은 부모 자리에서 순서대로 튀어나옴 (물리 위치는 30px 밖에서 시작해 반발력이 폭주하지 않게 하고,
+    // 화면에 그릴 때만 부모 자리에서 나오도록 renderState에서 보간)
+    n.children.forEach((c,i)=>{const k=nodes.get(c);
+      const spread=p?Math.PI*1.1:Math.PI*2;
+      const ang=base-(spread/2)+spread*(i+.5)/n.children.length;
+      k.x=n.x+Math.cos(ang)*30;k.y=n.y+Math.sin(ang)*30;k.vx=k.vy=0;
+      k.leaving=null;k.bornAt=t;k.delay=REDUCED?0:i*STAGGER_MS;});
+  }else{
+    // 접을 때 하위 노드는 접힌 폴더 쪽으로 빨려 들어간 뒤 사라짐
+    for(const d of descendants(id)){S.expanded.delete(d);
+      if(d!==id&&nodeEls.has(d)&&!REDUCED)nodes.get(d).leaving={t0:t,to:id};}
+  }
+  store.set("expanded",[...S.expanded]);
+  $("hint").style.opacity=S.expanded.size?0:1;
+  reheat();
+}
+function reveal(id){for(const a of ancestors(id).reverse())if(!S.expanded.has(a))expand(a,true);}
+
+/* ---------------- 그리기 ---------------- */
+function convexHull(pts){
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[],up=[];
+  for(const p of pts){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+  for(const p of pts.slice().reverse()){while(up.length>=2&&cross(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
+  return lo.slice(0,-1).concat(up.slice(0,-1));
+}
+function relevantSet(){
+  // 선택·멤버 필터에 걸린 노드 id 집합 (null = 전부 보통으로)
+  if(S.member){const s=new Set([""]);
+    for(const t of D.tasks)if((t.owner||COMMON)===S.member)for(const f of t.files){s.add(f);ancestors(f).forEach(a=>s.add(a));}
+    return s;}
+  if(S.selected){const mine=new Set(descendants(S.selected)), s=new Set([...mine,...ancestors(S.selected)]);
+    for(const e of D.edges){if(!S.kinds.has(e.kind))continue;
+      if(mine.has(e.s))s.add(visibleRep(e.t));
+      if(mine.has(e.t))s.add(visibleRep(e.s));}
+    return s;}
+  return null;
+}
+// 화면에 그릴 위치·크기: 등장 중이면 튀어나오는 크기, 퇴장 중이면 접힌 폴더 쪽으로 이동
+function renderState(n,t){
+  if(n.leaving){const p=clamp01((t-n.leaving.t0)/LEAVE_MS),e=ease.in(p),T=nodes.get(n.leaving.to);
+    return{x:n.x+(T.x-n.x)*e,y:n.y+(T.y-n.y)*e,s:1-p,leaving:true,done:p>=1};}
+  const p=REDUCED?1:clamp01((t-(n.bornAt??t)-(n.delay||0))/APPEAR_MS);
+  if(p>=1||n.parent===null)return{x:n.x,y:n.y,s:p>=1?1:Math.max(0,ease.outBack(p)),appearing:p<1};
+  const P=nodes.get(n.parent),e=1-(1-p)**3;
+  return{x:P.x+(n.x-P.x)*e,y:P.y+(n.y-P.y)*e,s:Math.max(0,ease.outBack(p)),appearing:true};
+}
+// 사라지는 요소는 잠깐 흐려진 뒤 지움
+const fadeOut=e=>{if(REDUCED){e.remove();return;}e.classList.add("out");setTimeout(()=>e.remove(),260);};
+
+const nodeEls=new Map(), hullEls=new Map(), linkEls=new Map(), edgeEls=new Map(), edgeGeo=new Map();
+let lastR=new Map();
+function draw(t){
+  const vs=visibleNodes(), rel=relevantSet();
+  let anim=false;
+  const R=new Map();
+  for(const n of vs){const r=renderState(n,t);R.set(n.id,r);if(r.appearing)anim=true;}
+  for(const [id,g] of nodeEls){if(R.has(id))continue;const n=nodes.get(id);
+    if(n.leaving){const r=renderState(n,t);if(!r.done){R.set(id,r);anim=true;continue;}n.leaving=null;}
+    g.remove();nodeEls.delete(id);}
+  lastR=R;
+
+  // 폴더 영역
+  const hulls=$("hulls");
+  for(const id of S.expanded){if(id==="")continue;const n=nodes.get(id);
+    const pts=[];
+    for(const d of descendants(id)){const r=R.get(d);if(!r||r.leaving)continue;
+      for(let a=0;a<8;a++)pts.push([r.x+Math.cos(a*Math.PI/4)*6,r.y+Math.sin(a*Math.PI/4)*6]);}
+    let h=hullEls.get(id);
+    if(!h){h=el("path",{class:"hull",fill:colorOf(n),stroke:colorOf(n)},hulls);hullEls.set(id,h);}
+    h.setAttribute("d","M"+convexHull(pts).map(p=>p.join(",")).join("L")+"Z");
+    h.classList.toggle("dim",!!rel&&!rel.has(id));
+  }
+  for(const [id,h] of hullEls)if(!S.expanded.has(id)){hullEls.delete(id);fadeOut(h);}
+
+  // 트리 연결선
+  const tl=$("tlinks");
+  for(const [id,r] of R){const n=nodes.get(id);if(n.parent===null)continue;const p=R.get(n.parent);if(!p)continue;
+    let l=linkEls.get(id);if(!l){l=el("line",{class:"tlink"},tl);linkEls.set(id,l);}
+    l.setAttribute("x1",p.x);l.setAttribute("y1",p.y);l.setAttribute("x2",r.x);l.setAttribute("y2",r.y);
+    l.classList.toggle("dim",!!rel&&!rel.has(id));
+    l.style.opacity=r.leaving?r.s:"";}
+  for(const [id,l] of linkEls)if(!R.has(id)){l.remove();linkEls.delete(id);}
+
+  // 관계선: 숨은 파일은 가장 가까운 보이는 폴더로 모아서 그림
+  const agg=new Map();
+  for(const e of D.edges){if(!S.kinds.has(e.kind))continue;
+    const s=visibleRep(e.s),t2=visibleRep(e.t);if(s===t2)continue;
+    const key=s+"|"+t2+"|"+e.kind;if(!agg.has(key))agg.set(key,{s,t:t2,kind:e.kind,raw:[]});agg.get(key).raw.push(e);}
+  const eg=$("edges"), mine=S.selected?new Set(descendants(S.selected)):null;
+  edgeGeo.clear();
+  for(const [key,a] of agg){const s=R.get(a.s),tt=R.get(a.t);if(!s||!tt)continue;
+    const dx=tt.x-s.x,dy=tt.y-s.y,d=Math.hypot(dx,dy)||1;
+    const rs=radius(nodes.get(a.s))*s.s+2,rt=radius(nodes.get(a.t))*tt.s+4, bend=.18;
+    const g={x1:s.x+dx/d*rs,y1:s.y+dy/d*rs,x2:tt.x-dx/d*rt,y2:tt.y-dy/d*rt,kind:a.kind};
+    g.cx=(g.x1+g.x2)/2-dy*bend;g.cy=(g.y1+g.y2)/2+dx*bend;
+    const hot=!!mine&&(mine.has(a.s)||mine.has(a.t));
+    const lit=!!S.member&&rel.has(a.s)&&rel.has(a.t);
+    let p=edgeEls.get(key);
+    if(!p){p=el("path",{"marker-end":`url(#arr-${a.kind})`},eg);edgeEls.set(key,p);
+      el("title",{},p).textContent=`${EDGE_KINDS[a.kind].label}: ${a.s||D.repo} → ${a.t}\n`+a.raw.flatMap(r=>r.labels).slice(0,8).join("\n");}
+    p.setAttribute("class",`edge ${a.kind}${hot?" hot":""}${rel&&!hot&&!lit?" dim":""}`);
+    p.setAttribute("d",`M${g.x1},${g.y1}Q${g.cx},${g.cy} ${g.x2},${g.y2}`);
+    p.setAttribute("stroke-width",Math.min(1+a.raw.length*.5,4));
+    // 선택한 파일의 관계선·멤버 필터의 관계선 위로 입자가 흐름
+    if(hot||lit){g.len=Math.hypot(g.x2-g.x1,g.y2-g.y1)+1;edgeGeo.set(key,g);}
+  }
+  for(const [key,p] of edgeEls)if(!agg.has(key)||!R.has(agg.get(key).s)||!R.has(agg.get(key).t)){edgeEls.delete(key);fadeOut(p);}
+
+  // 노드: 프레임마다 위치·크기만 바꾸고, 선택·펼침·멤버 상태가 바뀔 때만 안을 다시 그림
+  const ng=$("nodes");
+  for(const [id,r] of R){const n=nodes.get(id);
+    let g=nodeEls.get(id);
+    if(!g){g=el("g",{"data-id":id},ng);el("g",{class:"body"},g);nodeEls.set(id,g);if(n.bornAt==null)n.bornAt=t;}
+    g.setAttribute("class",`node ${n.kind}${rel&&!rel.has(id)?" dim":""}${r.leaving?" leaving":""}`);
+    g.setAttribute("transform",`translate(${r.x},${r.y}) scale(${r.s})`);
+    const owned=!!S.member&&n.kind==="file"&&ownersOf(id).includes(S.member);
+    const sig=`${S.selected===id}|${S.expanded.has(id)}|${owned}`;
+    if(g.dataset.sig===sig)continue;
+    g.dataset.sig=sig;
+    const body=g.firstChild;body.textContent="";
+    const rad=radius(n), sel=S.selected===id;
+    if(n.kind==="root"){
+      el("circle",{r:rad+8,fill:"none",stroke:"var(--line)","stroke-width":1},body);
+      if(!S.expanded.has(""))el("circle",{class:"breathe",r:rad+8},body);
+    }
+    if(sel)el("circle",{class:"halo",r:rad+6},body);
+    if(owned)el("circle",{class:"glow",r:rad+7,stroke:memberColor(S.member)},body);
+    el("circle",{r:rad,fill:n.kind==="file"?"var(--panel)":colorOf(n),stroke:sel?"var(--ink)":colorOf(n),
+      "stroke-width":sel?3:n.kind==="file"?2.2:0,"stroke-dasharray":n.ignored?"3 2":null},body);
+    if(n.kind==="dir"&&S.expanded.has(id))el("text",{y:4,"text-anchor":"middle",style:"fill:#fff;stroke:none;font-size:10px"},body).textContent="−";
+    // 담당자 점
+    if(n.kind==="file"){ownersOf(id).slice(0,4).forEach((o,i,arr)=>{
+      const a=-Math.PI/2+(i-(arr.length-1)/2)*.55;
+      el("circle",{cx:Math.cos(a)*(rad+5),cy:Math.sin(a)*(rad+5),r:3.2,fill:memberColor(o),stroke:"var(--bg)","stroke-width":1},body);});}
+    const tx=el("text",{x:n.kind==="root"?0:rad+6,y:n.kind==="root"?rad+34:4,"text-anchor":n.kind==="root"?"middle":"start"},body);
+    tx.textContent=n.name+(n.kind==="dir"?"/":"");
+  }
+  const v=S.view;$("viewport").setAttribute("transform",`translate(${v.x},${v.y}) scale(${v.k})`);
+  return anim;
+}
+
+/* ---------------- 입자·파문 ---------------- */
+const partEls=new Map(), ripples=[];
+function drawFx(t){
+  let active=false;
+  const want=new Set();
+  if(!REDUCED)for(const [key,g] of edgeGeo){
+    const count=g.len>180?3:2;
+    for(let i=0;i<count;i++){const k=key+"#"+i;want.add(k);
+      let c=partEls.get(k);if(!c){c=el("circle",{class:"particle "+g.kind,r:2.8},$("fx"));partEls.set(k,c);}
+      const u=((t/1000)*PARTICLE_SPEED/g.len+i/count)%1,[x,y]=bez(g,u);
+      c.setAttribute("cx",x);c.setAttribute("cy",y);
+      c.style.opacity=Math.min(1,u*6,(1-u)*6);}
+    active=true;}
+  for(const [k,c] of partEls)if(!want.has(k)){c.remove();partEls.delete(k);}
+  for(let i=ripples.length-1;i>=0;i--){const rp=ripples[i],p=(t-rp.t0)/RIPPLE_MS;
+    const r=lastR.get(rp.id);
+    if(p>=1||!r){rp.el.remove();ripples.splice(i,1);continue;}
+    if(p<0){rp.el.style.opacity=0;active=true;continue;}
+    const e=1-(1-p)**3;
+    rp.el.setAttribute("transform",`translate(${r.x},${r.y})`);
+    rp.el.setAttribute("r",rp.r0+e*rp.grow);
+    rp.el.style.opacity=(1-p)*.85;active=true;}
+  return active;
+}
+function ripple(id,delay=0,color){
+  if(REDUCED)return;const n=nodes.get(id);
+  const c=el("circle",{class:"ripple",stroke:color||(n.kind==="file"?"var(--accent)":colorOf(n))},$("fx"));
+  c.style.opacity=0;
+  ripples.push({id,el:c,t0:performance.now()+delay,r0:radius(n),grow:radius(n)*1.5+22});kick();
+}
+
+/* ---------------- 카메라 ---------------- */
+function animateView(to,dur=650){
+  if(REDUCED){S.view=to;cam=null;kick();return;}
+  cam={from:{...S.view},to,t0:performance.now(),dur};kick();}
+function stepCamera(t){const p=clamp01((t-cam.t0)/cam.dur),e=ease.inOut(p),f=cam.from,to=cam.to;
+  S.view={x:f.x+(to.x-f.x)*e,y:f.y+(to.y-f.y)*e,k:f.k+(to.k-f.k)*e};if(p>=1)cam=null;}
+
+/* ---------------- 상세 패널 ---------------- */
+// 메타 줄: 파일 경로 (담당자, 과업 번호) · 산출물
+function taskHTML(t){
+  const output=t.output.replace(/\s*·?\s*파일:.*$/,"").trim();
+  const who=`(<b style="color:${memberColor(t.owner)}">${esc(t.owner||COMMON)}</b>, ${esc(t.id)})`;
+  return `<div class="task"><span class="id">${esc(t.id)}</span><span>${esc(t.title)}</span>
+    <span class="meta">${t.files.length?t.files.map(link).join(", ")+" ":""}${who}${output?` · ${esc(output)}`:""}</span></div>`;}
+function ownersHTML(id){const os=ownersOf(id);if(!os.length)return`<p class="empty">연결된 WBS 작업이 없습니다.</p>`;
+  return`<div class="members">${os.map(o=>{const n=tasksUnder(id).filter(t=>(t.owner||COMMON)===o).length;
+    return`<span class="chip" data-member="${esc(o)}"><span class="dot" style="background:${memberColor(o)}">${esc(o[0])}</span>${esc(o)} <span class="pct">${n}건</span></span>`;}).join("")}</div>`;}
+function link(id){return`<a data-go="${esc(id)}">${esc(id||D.repo)}</a>`;}
+const taskCount=name=>D.tasks.filter(t=>(t.owner||COMMON)===name).length;
+
+let panelKey=null;
+function renderPanel(){
+  const P=$("panel"), id=S.selected;
+  const key=S.member?"m:"+S.member:"n:"+(id??"");
+  if(key!==panelKey){P.scrollTop=0;panelKey=key;}
+  renderPanelBody(P,id);
+  // 패널 내용은 위에서부터 차례로 떠오름
+  [...P.children].forEach((c,i)=>c.style.animationDelay=Math.min(i,14)*18+"ms");
+}
+function renderPanelBody(P,id){
+  if(S.member){const m=members.find(x=>x.name===S.member)||{name:S.member,role:""};
+    const ts=D.tasks.filter(t=>(t.owner||COMMON)===S.member), files=[...new Set(ts.flatMap(t=>t.files))].sort();
+    P.innerHTML=`<h2 style="color:${memberColor(S.member)}">${esc(m.name)}</h2><p class="desc">${esc(m.role)}</p>
+      <h3>담당 파일 ${files.length}</h3><div class="kids">${files.map(link).join("")||'<span class="empty">없음</span>'}</div>
+      <h3>작업 ${ts.length}</h3>${ts.map(taskHTML).join("")}`;
+    return;}
+  const n=nodes.get(id??"");
+  if(n.kind==="root"){
+    const unlinked=D.tasks.filter(t=>!t.files.length);
+    P.innerHTML=`<h2>${esc(D.repo)}</h2><p class="path">생성 ${esc(D.generated)} · ${D.sources.map(esc).join(" · ")}</p>
+      <p class="path">WBS 과업 ${D.tasks.length} · 파일 ${[...nodes.values()].filter(x=>x.kind==="file").length} · 메소드 ${D.methods.length} · 관계 ${D.edges.length}</p>
+      <h3>팀</h3>${members.map(m=>`<div class="mrow" data-member="${esc(m.name)}"><span class="chip" style="padding:0;border:0"><span class="dot" style="background:${m.color}">${esc(m.name[0])}</span></span>
+        <span><b>${esc(m.name)}</b><small>${esc(m.role)}</small></span><span class="pct">${taskCount(m.name)}건</span></div>`).join("")}
+      <h3>최상위</h3><div class="kids">${n.children.map(link).join("")}</div>
+      <h3>파일과 연결되지 않은 작업 ${unlinked.length}</h3><p class="empty">기획·문서·발표 작업입니다. 코드 작업이라면 WBS 산출물/비고 열에 파일 경로를 적어 주세요.</p>
+      ${unlinked.map(taskHTML).join("")}`;
+    return;}
+  const ts=n.kind==="file"?(tasksByFile.get(n.id)||[]):tasksUnder(n.id);
+  let html=`<h2>${esc(n.name)}${n.kind==="dir"?"/":""}</h2><div class="path">${esc(D.repo)}/${esc(n.id)}</div>
+    ${n.desc?`<p class="desc">${esc(n.desc)}</p>`:""}
+    <p>${n.ignored?'<span class="badge warn">커밋 제외</span>':""}<span class="badge">${n.kind==="dir"?"폴더":"파일"}</span>
+    <span class="badge" style="color:${colorOf(n)}">${esc(n.top||"root")}</span></p>
+    <h3>담당</h3>${ownersHTML(n.id)}`;
+  if(n.kind==="dir")html+=`<h3>하위 ${n.children.length}</h3><div class="kids">${n.children.map(link).join("")}</div>`;
+  html+=`<h3>WBS 작업 ${ts.length}</h3>${ts.map(taskHTML).join("")||'<p class="empty">없음</p>'}`;
+  if(n.kind==="file"){const ms=methodsByFile.get(n.id)||[];
+    if(ms.length){html+=`<h3>메소드 ${ms.length}</h3>`;let cls=null;
+      for(const m of ms){if(m.cls!==cls){cls=m.cls;html+=`<div class="cls">class ${esc(cls)}</div>`;}
+        html+=`<div class="method"><details><summary><code>${esc(m.name)}</code> <span class="sig">(${esc(m.inp)}) → ${esc(m.out)}</span></summary><p>${esc(m.desc)}</p></details></div>`;}}}
+  const mine=new Set(descendants(n.id)), out=[], inn=[];
+  for(const e of D.edges){if(mine.has(e.s)&&!mine.has(e.t))out.push(e);if(mine.has(e.t)&&!mine.has(e.s))inn.push(e);}
+  const relHTML=(list,key)=>list.map(e=>`<div class="rel"><span class="k" style="background:var(--${e.kind})">${EDGE_KINDS[e.kind].label}</span>
+    <span>${link(e[key])}<br><span class="why">${e.labels.map(esc).join(" · ")}</span></span></div>`).join("")||'<p class="empty">없음</p>';
+  html+=`<h3>이 ${n.kind==="dir"?"폴더가":"파일이"} 쓰는 것 ${out.length}</h3>${relHTML(out,"t")}<h3>이 ${n.kind==="dir"?"폴더를":"파일을"} 쓰는 것 ${inn.length}</h3>${relHTML(inn,"s")}`;
+  P.innerHTML=html;
+}
+
+/* ---------------- 상호작용 ---------------- */
+function select(id,{toggle=true}={}){
+  S.member=null;syncChips();
+  const n=nodes.get(id);
+  if(n.kind!=="file"&&toggle&&(S.selected===id||n.kind==="root"||!S.expanded.has(id)))expand(id);
+  S.selected=id===""?null:id;renderPanel();kick();
+}
+function centerOn(id,k=S.view.k){const n=nodes.get(id),r=$("svg").getBoundingClientRect();
+  animateView({k,x:r.width/2-n.x*k,y:r.height/2-n.y*k});}
+function goTo(id){reveal(id);select(id,{toggle:false});
+  setTimeout(()=>{centerOn(id,Math.min(Math.max(S.view.k,1),1.6));ripple(id);},320);}
+function setMember(name){S.member=S.member===name?null:name;S.selected=null;
+  if(S.member){const files=[...new Set(D.tasks.filter(t=>(t.owner||COMMON)===S.member).flatMap(t=>t.files))];
+    files.forEach(reveal);
+    // 펼쳐진 뒤 담당 파일마다 차례로 파문
+    files.forEach((f,i)=>ripple(f,380+i*45,memberColor(S.member)));
+    setTimeout(fit,700);}
+  syncChips();renderPanel();kick();}
+function clearFocus(){S.selected=null;S.member=null;syncChips();renderPanel();kick();}
+function syncChips(){document.querySelectorAll("#members .chip").forEach(c=>c.classList.toggle("on",c.dataset.member===S.member));}
+
+$("title").innerHTML=`${esc(D.repo)}<small>Repo Map</small>`;
+$("members").innerHTML=[...members,{name:COMMON,color:"#8a94a6"}].map((m,i)=>
+  `<span class="chip" data-member="${esc(m.name)}" title="${esc(m.role||"팀 공통 작업")}" style="animation-delay:${120+i*45}ms"><span class="dot" style="background:${m.color}">${esc(m.name[0])}</span>${esc(m.name)} <span class="pct">${taskCount(m.name)}건</span></span>`).join("");
+$("legend").innerHTML=Object.entries(EDGE_KINDS).map(([k,v])=>`<label title="${esc(v.desc)}"><input type="checkbox" data-kind="${k}" ${S.kinds.has(k)?"checked":""}>
+  <svg><line x1="0" y1="4" x2="28" y2="4" class="edge ${k}" stroke-width="2"/></svg>${v.label}</label>`).join("")+
+  `<label style="cursor:default"><svg><circle cx="14" cy="4" r="3.5" fill="none" stroke="var(--muted)" stroke-dasharray="2 1.5"/></svg>커밋 제외</label>`;
+
+document.addEventListener("click",e=>{
+  const go=e.target.closest("[data-go]");if(go){goTo(go.dataset.go);return;}
+  const mem=e.target.closest("[data-member]");if(mem){setMember(mem.dataset.member);return;}
+});
+$("legend").addEventListener("change",e=>{const k=e.target.dataset.kind;if(!k)return;
+  e.target.checked?S.kinds.add(k):S.kinds.delete(k);store.set("kinds",[...S.kinds]);kick();});
+// 펼치기: 얕은 폴더부터 한 단계씩 차례로 펼침
+$("expandAll").onclick=()=>{
+  const dirs=[...nodes.values()].filter(n=>n.kind!=="file"), depth=n=>ancestors(n.id).length;
+  const maxDepth=Math.max(...dirs.map(depth)), gap=REDUCED?0:300;
+  for(let d=0;d<=maxDepth;d++)setTimeout(()=>{for(const n of dirs)if(depth(n)===d&&!S.expanded.has(n.id))expand(n.id,true);},d*gap);
+  setTimeout(fit,maxDepth*gap+900);};
+$("collapseAll").onclick=()=>{expand("",false);clearFocus();
+  const r=$("svg").getBoundingClientRect();setTimeout(()=>animateView({k:1,x:r.width/2,y:r.height/2}),120);};
+$("fit").onclick=()=>fit();
+$("theme").onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  document.documentElement.dataset.theme=cur==="dark"?"light":"dark";store.set("theme",document.documentElement.dataset.theme);};
+const savedTheme=store.get("theme",null);if(savedTheme)document.documentElement.dataset.theme=savedTheme;
+
+function fit(){const vs=visibleNodes(),r=$("svg").getBoundingClientRect();
+  const xs=vs.map(n=>n.x),ys=vs.map(n=>n.y),pad=80;
+  const w=Math.max(...xs)-Math.min(...xs)+pad*2,h=Math.max(...ys)-Math.min(...ys)+pad*2;
+  const k=Math.min(1.6,r.width/w,r.height/h);
+  animateView({k,x:r.width/2-(Math.max(...xs)+Math.min(...xs))/2*k,y:r.height/2-(Math.max(...ys)+Math.min(...ys))/2*k});}
+
+// 검색
+const qItems=[];
+for(const n of nodes.values())if(n.id)qItems.push({label:n.id,go:n.id});
+for(const m of D.methods)qItems.push({label:`${m.name}  (${m.cls} · ${m.file})`,go:m.file});
+for(const t of D.tasks)if(t.files.length)qItems.push({label:`${t.id} ${t.title}`,go:t.files[0]});
+for(const m of members)qItems.push({label:m.name,member:m.name});
+$("qlist").innerHTML=qItems.map(i=>`<option value="${esc(i.label)}">`).join("");
+$("q").addEventListener("change",e=>{const v=e.target.value.trim();if(!v)return;
+  const hit=qItems.find(i=>i.label===v)||qItems.find(i=>i.label.toLowerCase().includes(v.toLowerCase()));
+  if(!hit)return;hit.member?setMember(hit.member):goTo(hit.go);e.target.value="";});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")clearFocus();});
+
+// 이동·확대·드래그
+const svg=$("svg");let drag=null;
+const toWorld=(cx,cy)=>{const r=svg.getBoundingClientRect();return[(cx-r.left-S.view.x)/S.view.k,(cy-r.top-S.view.y)/S.view.k];};
+svg.addEventListener("pointerdown",e=>{const g=e.target.closest(".node");svg.setPointerCapture(e.pointerId);cam=null;
+  drag={id:g?g.dataset.id:null,sx:e.clientX,sy:e.clientY,vx:S.view.x,vy:S.view.y,moved:false};
+  if(!g)svg.classList.add("panning");});
+svg.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+  if(Math.hypot(dx,dy)>4)drag.moved=true;if(!drag.moved)return;
+  if(drag.id!==null&&drag.id!==""){const n=nodes.get(drag.id);[n.x,n.y]=toWorld(e.clientX,e.clientY);n.fixed=true;reheat(.3);}
+  else{S.view.x=drag.vx+dx;S.view.y=drag.vy+dy;kick();}});
+svg.addEventListener("pointerup",()=>{if(drag){if(drag.id!==null){const n=nodes.get(drag.id);n.fixed=false;
+    if(!drag.moved){ripple(drag.id);select(drag.id);}}
+  else if(!drag.moved&&(S.selected||S.member))clearFocus();}
+  drag=null;svg.classList.remove("panning");});
+svg.addEventListener("wheel",e=>{e.preventDefault();cam=null;const r=svg.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+  const k=Math.min(4,Math.max(.25,S.view.k*Math.exp(-e.deltaY*.0015)));
+  S.view.x=mx-(mx-S.view.x)*k/S.view.k;S.view.y=my-(my-S.view.y)*k/S.view.k;S.view.k=k;kick();},{passive:false});
+
+// 시작: 레포 노드가 튀어나오고, 저장된 펼침 상태가 있으면 차례로 복원
+(function init(){const r=svg.getBoundingClientRect();S.view={x:r.width/2,y:r.height/2,k:1};
+  const order=[...S.expanded].sort((a,b)=>ancestors(a).length-ancestors(b).length);S.expanded.clear();
+  nodes.get("").bornAt=performance.now()+150;
+  for(const id of order)if(nodes.has(id))expand(id,true);
+  $("hint").style.opacity=S.expanded.size?0:1;
+  renderPanel();reheat();
+  if(S.expanded.size)setTimeout(fit,1200);
+})();
+addEventListener("resize",kick);
+
+// 마우스를 올리면 폴더 구조 문서 기준 한 줄 설명
+const tip=$("tip");
+svg.addEventListener("pointermove",e=>{
+  const g=e.target.closest(".node");
+  if(!g||drag?.moved){tip.classList.remove("on");return;}
+  const n=nodes.get(g.dataset.id);
+  const desc=n.desc||(n.children.length?`하위: ${n.children.map(c=>nodes.get(c).name+"/").join(", ")}`:"");
+  tip.innerHTML=`<b>${esc(n.id?n.id+(n.kind==="dir"?"/":""):D.repo)}</b><span>${esc(desc)}</span>`;
+  const r=$("stage").getBoundingClientRect();
+  tip.style.left=Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-8)+"px";
+  tip.style.top=(e.clientY-r.top+14)+"px";
+  tip.classList.add("on");
+});
+svg.addEventListener("pointerleave",()=>tip.classList.remove("on"));
+</script>
+</body>
+</html>
